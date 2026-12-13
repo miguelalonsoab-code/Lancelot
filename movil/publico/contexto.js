@@ -9,13 +9,15 @@
  * horas_libres() de interfaz/app.py usando la misma lógica de comun/horario.js y comun/recomendador.js.
  */
 import { conHora, desdeTexto, soloFecha, sumarDias, sumarMinutos } from "./comun/fechas.js";
-import { categoriaDe, coincide, deIsoDia, huecos, isoDia, lunesDe, raiz } from "./comun/horario.js";
+import { categoriaDe, coincide, deIsoDia, duracionMinutos as dm, huecos, isoDia, lunesDe, pausasDelDia, raiz, vueltaDe }
+  from "./comun/horario.js";
 import { normalizar } from "./comun/interprete.js";
 import { siguienteOcurrencia } from "./comun/planificador.js";
 import { recomendar } from "./comun/recomendador.js";
 
 const MIN = 60000;
-const vacio = { perfil: { despertar: "06:00", dormir: "23:00", meta_estudio: 0, minutos_para_arrancar: 30 },
+const vacio = { perfil: { despertar: "06:00", dormir: "23:00", meta_estudio: 0, minutos_para_arrancar: 30,
+  descanso_trabajo: 30, descanso_clase: 15 },
   horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [] };
 
 /** El contexto de la laptop + lo hecho aquí que todavía no llegó allá. */
@@ -36,7 +38,15 @@ export function combinar(contexto, acciones = []) {
     if (a.tipo === "categoria_bloque") {               // v3.23: se ve al instante, aunque la laptop aún no la guardó
       horario = horario.map((x) => (x.id === a.datos.id ? { ...x, categoria: a.datos.categoria, categoriaPendiente: true } : x));
     }
-    if (a.tipo === "perfil") perfil = { ...perfil, ...a.datos, pendiente: true };
+    if (a.tipo === "traslado_bloque") {                // v3.25: ida y vuelta, también al instante
+      horario = horario.map((x) => (x.id === a.datos.id
+        ? { ...x, traslado: a.datos.ida ?? x.traslado, traslado_vuelta: "vuelta" in a.datos ? a.datos.vuelta : x.traslado_vuelta, trasladoPendiente: true }
+        : x));
+    }
+    if (a.tipo === "perfil") {
+      const { rutina, ...resto } = a.datos;             // en el contexto, la rutina se llama minutos_para_arrancar
+      perfil = { ...perfil, ...resto, ...(rutina !== undefined ? { minutos_para_arrancar: rutina } : {}), pendiente: true };
+    }
     if (a.tipo === "actividad" && !actividades.some((x) => normalizar(x.nombre) === normalizar(a.datos.nombre))) {
       actividades.push({ ...a.datos, id: null, pendiente: true });
     }
@@ -91,7 +101,14 @@ const ocupacionesDe = (tareas, dia) => tareasDelDia(tareas, dia).filter((t) => t
 /** Horas libres de ese día (si es hoy, desde 'ahora'), igual que horas_libres() de la laptop. */
 export function horasLibres(ctx, tareas, dia, ahora, minimo = 30) {
   return huecos(dia, ctx.horario, ctx.perfil.despertar, ctx.perfil.dormir, ahora, minimo, ctx.excepciones,
-    ocupacionesDe(tareas, dia));
+    [...ocupacionesDe(tareas, dia), ...pausasDe(ctx, dia)]);
+}
+
+/** v3.25: la rutina de la mañana y los descansos de ese día (lo que no es «libre» para sugerir cosas). */
+export function pausasDe(ctx, dia) {
+  const p = ctx.perfil;
+  return pausasDelDia(dia, ctx.horario, ctx.excepciones, p.despertar, p.minutos_para_arrancar ?? 30,
+    { trabajo: p.descanso_trabajo ?? 30, clase: p.descanso_clase ?? 15 });
 }
 
 /** «fui al gimnasio» -> [Gimnasio] */
@@ -115,6 +132,12 @@ export function planDelDia(ctx, tareas, dia, ahora) {
     ctx.perfil.meta_estudio, { evitar: ctx.evitar });
 }
 
+/** 'Traslado: 45 min antes y después' o 'Traslado: 45 min antes y 1 h 5 min después' (como en nucleo/agenda.py). */
+function describirTrasladoAgenda(ida, vuelta) {
+  if (!ida && !vuelta) return "";
+  return ida === vuelta ? `Traslado: ${dm(ida)} antes y después` : `Traslado: ${dm(ida)} antes y ${dm(vuelta)} después`;
+}
+
 /** ¿Esa tarea vino de una sugerencia? (no "vence": mañana se quita sola) */
 export const esSugerida = (ctx, t) => ctx.sugeridas.has(t.id);
 
@@ -135,7 +158,7 @@ export function agendaDelDia(ctx, tareas, dia, ahora) {
     const libre = ctx.excepciones.some((e) => e.desde <= d && d <= e.hasta && coincide(e.filtro, b.titulo));
     const [h1, m1] = b.inicio.split(":").map(Number), [h2, m2] = b.fin.split(":").map(Number);
     items.push({ tipo: "bloque", inicio: conHora(dia, h1, m1), fin: conHora(dia, h2, m2), titulo: b.titulo, liberado: libre, categoria: categoriaDe(b),
-                 detalle: libre ? "No va (día libre)" : b.traslado ? `Traslado: ${b.traslado} min antes y después` : "" });
+                 detalle: libre ? "No va (día libre)" : describirTrasladoAgenda(b.traslado || 0, vueltaDe(b)) });
   }
   for (const t of tareasDelDia(tareas, dia)) {
     items.push({ tipo: t.tipo === "evento" ? "evento" : "tarea", inicio: t.ocurrencia,
@@ -143,9 +166,10 @@ export function agendaDelDia(ctx, tareas, dia, ahora) {
                  sugerida: esSugerida(ctx, t) });
   }
   if (ctx.horario.length || ctx.conocido) {
+    for (const [a, b, titulo] of pausasDe(ctx, dia)) items.push({ tipo: "pausa", inicio: a, fin: b, titulo });
     for (const [a, b] of horasLibres(ctx, tareas, dia, ahora)) items.push({ tipo: "libre", inicio: a, fin: b, titulo: "Libre" });
   }
-  const orden = { excepcion: 0, bloque: 1, evento: 2, tarea: 2, libre: 3 };
+  const orden = { excepcion: 0, bloque: 1, pausa: 2, evento: 2, tarea: 2, libre: 3 };
   return items.sort((x, y) => x.inicio - y.inicio || orden[x.tipo] - orden[y.tipo]);
 }
 

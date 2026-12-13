@@ -1,4 +1,4 @@
-# Lancelot — asistente de escritorio · v3.24
+# Lancelot — asistente de escritorio · v3.26
 
 Una carita flotante en tu escritorio que te recuerda tus pendientes y te acompaña a estudiar.
 Escribes "mañana 8pm pagar la luz" y a esa hora la cara se pone en alerta,
@@ -9,6 +9,34 @@ te muestra una burbuja y Windows lanza una notificación.
   Anotas tareas escribiendo como en la laptop y te llegan **notificaciones aunque la laptop esté apagada**,
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
+
+## Novedades v3.26: Lancelot insiste
+- **Re-avisos**: si una tarea sigue pendiente, vuelve a avisar a los **+10** y **+30 min** (laptop y celular). La
+  notificación nueva reemplaza a la anterior. En la última, el botón «+10 min» (celular) o «+1 h» (laptop) se cambia
+  por **«Mañana»** (misma hora, mañana). Pasadas 3 horas ya no insiste: lo cubre el repaso.
+- **No molesta cuando no debe**: no insiste de noche, en el trabajo, en clase, en la rutina, en el descanso ni con
+  el modo estudio activo. Espera a que termines y manda **un solo** aviso. En el viaje sí avisa.
+- **Repaso de pendientes**: al terminar el descanso después del trabajo y **una hora antes de dormir**
+  («2 vencidas: … · 1 para hoy: …»), con «Ver pendientes» y, de noche, «Vencidas a mañana». El de la mañana es el
+  saludo del día. Si no hay nada pendiente, no avisa. Lo que mostró la laptop, el celular no lo repite.
+- Se apagan en `config.py`: `INSISTIR = False`, `REPASO_PENDIENTES = False`.
+- Servidor 2.0 (migración 0007: columna `reaviso`) y app del celular 1.11: `npm run configurar`.
+- Lógica en `nucleo/insistencia.py` y `movil/publico/comun/insistencia.js` (mismo contrato de pruebas).
+
+## Novedades v3.25: rutina de la mañana, descanso después del trabajo y traslado de ida y de vuelta
+- **Te ayuda a despertar**: a tu hora de levantarte, Lancelot (laptop y notificación del celular) te dice
+  «Buenos días, Miguel. Levántate, toma agua, aséate y desayuna con calma. A las 06:00 te cuento cómo viene tu
+  día.» Las sugerencias y el saludo con el plan llegan **después** de la rutina (30 min por defecto).
+- **Descanso** después del trabajo (30 min) y de clase (15 min): empieza cuando llegas (fin del bloque + vuelta)
+  y no se mete en lo que viene después. Durante la rutina y el descanso no hay sugerencias ni aviso de hueco libre.
+- Rutina y descanso se ven en la **semana** (franja punteada) y en la **agenda del día** (iconos de amanecer y
+  taza), en la laptop y en el celular.
+- **Traslado de ida y de vuelta por separado**, editable en la pestaña Horario (laptop) y en «Horario, días
+  libres y actividades» (celular). La vuelta puede incluir la espera del bus. También por texto o voz: «para
+  volver del trabajo tardo 1 hora y 5 minutos», «del trabajo a casa me demoro 70 minutos».
+- Perfil: «Rutina al despertar», «Descanso tras el trabajo» y «Descanso tras clase» (0 = sin rutina/descanso).
+- Servidor 1.9 (acciones `traslado_bloque` y perfil con rutina y descansos; aviso de despertar al celular) y app
+  del celular 1.10. Sin migración de la nube: `npm run configurar` para publicarlos.
 
 ## Novedades v3.24: tema Zafiro completo, guiones en español, categoría por voz y nombres en la semana
 - **Tema Zafiro** (sistema de diseño de Lancelot) en la laptop y en el celular: fondo azul marino, pestañas en

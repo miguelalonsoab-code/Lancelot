@@ -25,7 +25,7 @@ class Comando:
     #                           frase | guardar_frase | horario_ver | horario_agregar | horario_borrar | libre
     #                           excepcion | excepciones
     #                           perfil | despertar | dormir | meta_estudio | actividad | actividades
-    #                           borrar_actividad | traslado | categoria (v3.24: texto = bloque, destino = categoría)
+    #                           borrar_actividad | traslado | traslado_vuelta | categoria (v3.24: texto = bloque, destino = categoría)
     minutos: int | None = None
     texto: str | None = None  # p. ej. el nombre de la app en "abre spotify", o el apodo
     destino: str | None = None  # a qué app apunta un apodo nuevo, o dónde buscar (youtube, google)
@@ -91,6 +91,10 @@ REGLAS = [
      "original"),
     (r"^(?:borra|borrar|elimina|quita) (?:la )?actividad (?:de )?(.+)$", "borrar_actividad", "texto"),
     (r"^(?:al|a la|hasta el|hasta la) (.+?) (?:tardo|me demoro|demoro|me toma|son) (.+)$", "traslado", "dos_textos"),
+    # v3.25: el traslado de vuelta aparte («para volver del trabajo tardo 1 hora», «de regreso de la universidad son 50 min»)
+    (r"^(?:para (?:volver|regresar) (?:del|de la|de)|de (?:vuelta|regreso) (?:del|de la|de)|del|de la|desde el|desde la) "
+     r"(?!\d)(.+?) (?:a (?:casa|mi casa) )?(?:tardo|me demoro|demoro|me toma|son) ((?:\d|una? |media|hora).*)$",
+     "traslado_vuelta", "dos_textos"),
     # Horario fijo y horas libres (v3.12)
     (r"^(?:mi horario|horario|ver (?:mi )?horario|muestrame mi horario|cual es mi horario)$", "horario_ver", None),
     (r"^(?:cuando estoy libre|que tiempo libre tengo|cuanto tiempo libre tengo|tiempo libre|mis horas libres|"

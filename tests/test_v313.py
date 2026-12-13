@@ -144,7 +144,8 @@ class TestAsistentePerfil(unittest.TestCase):
         self.assertEqual(b.traslado, 45)
         self.comando("me despierto a las 6:30")
         libres = self.a.horas_libres(MARTES, datetime(2026, 10, 20, 0, 0))
-        self.assertEqual(describir_libre(libres), "06:30–07:45 (1 h 15 min) · 18:15–23:00 (4 h 45 min)")
+        # v3.25: sin los 30 min de rutina de la mañana ni los 30 min de descanso al llegar del trabajo
+        self.assertEqual(describir_libre(libres), "07:00–07:45 (45 min) · 18:45–23:00 (4 h 15 min)")
         self.comando("a la universidad tardo 20 minutos")
         self.assertIn("No tengo «universidad» en tu horario", self.a.burbuja.titulo.text())
 

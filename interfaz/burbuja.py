@@ -37,6 +37,7 @@ QPushButton:hover {{ background: {superficie_alta}; }}
 class Burbuja(QWidget):
     hecho = Signal(int)              # id de la tarea
     posponer = Signal(int, int)      # id, minutos
+    a_manana = Signal(int)           # v3.26: id (el botón «Mañana» del último re-aviso)
     accion = Signal(str)             # clave del botón de un mensaje
 
     def __init__(self):
@@ -70,17 +71,28 @@ class Burbuja(QWidget):
         capa.addLayout(self.fila_botones)
 
     # ------------------------------------------------------------ tareas
-    def mostrar_tarea(self, tarea: Tarea, junto_a: QRect, en_cola: int):
+    def mostrar_tarea(self, tarea: Tarea, junto_a: QRect, en_cola: int, insistencia: int = 0, ultimo: bool = False):
+        """
+        insistencia: cuántas veces se volvió a avisar (v3.26). La cabecera sube de tono y, en el último re-aviso,
+        «+1 h» se cambia por «Mañana»: ya no tiene sentido seguir posponiendo de a poco.
+        """
         self.tipo, self.tarea_id = "tarea", tarea.id
         self._auto_ocultar.stop()
-        cabecera = (f"Hoy · {tarea.fecha:%H:%M}" if tarea.es_evento
-                    else f"{NOMBRE_ASISTENTE} · {tarea.fecha:%H:%M}")
+        if tarea.es_evento:
+            cabecera = f"Hoy · {tarea.fecha:%H:%M}"
+        elif ultimo:
+            cabecera = f"Última vez que te insisto · era a las {tarea.fecha:%H:%M}"
+        elif insistencia:
+            cabecera = f"Sigue pendiente · era a las {tarea.fecha:%H:%M}"
+        else:
+            cabecera = f"{NOMBRE_ASISTENTE} · {tarea.fecha:%H:%M}"
         self._pintar(COLORES["evento"] if tarea.es_evento else COLORES["alerta"], cabecera, tarea.titulo,
                      f"+{en_cola} aviso(s) más esperando" if en_cola else "")
         self._poner_botones([
             ("✓ Hecho", lambda: self.hecho.emit(tarea.id), True),
             (f"+{MINUTOS_POSPONER} min", lambda: self.posponer.emit(tarea.id, MINUTOS_POSPONER), False),
-            ("+1 h", lambda: self.posponer.emit(tarea.id, 60), False),
+            ("Mañana", lambda: self.a_manana.emit(tarea.id), False) if ultimo
+            else ("+1 h", lambda: self.posponer.emit(tarea.id, 60), False),
         ])
         self._mostrar_junto_a(junto_a)
 
@@ -119,6 +131,7 @@ class Burbuja(QWidget):
         while self.fila_botones.count():
             w = self.fila_botones.takeAt(0).widget()
             if w:
+                w.hide()                 # v3.26: deleteLater espera al bucle de eventos; mientras, se pintaba encima
                 w.deleteLater()
         for texto, funcion, principal in botones:
             b = QPushButton(texto, cursor=Qt.PointingHandCursor)
@@ -128,6 +141,11 @@ class Burbuja(QWidget):
             self.fila_botones.addWidget(b)
 
     def _mostrar_junto_a(self, junto_a: QRect):
+        # v3.26: Qt calcula el alto de un texto partido en líneas para el ancho de la burbuja, no para los 260 px
+        # que de verdad tiene la etiqueta: con 3 botones (más anchos que el texto) quedaba cortado arriba y abajo
+        for etiqueta in (self.titulo, self.extra):
+            ancho = min(etiqueta.maximumWidth(), max(etiqueta.minimumWidth(), etiqueta.sizeHint().width()))
+            etiqueta.setMinimumHeight(etiqueta.heightForWidth(ancho) if etiqueta.text() else 0)
         self.adjustSize()
         self.reposicionar(junto_a)
         self.show()

@@ -12,7 +12,8 @@ from datetime import date, datetime, time
 from nucleo.contexto import actividad_de_dict, bloque_de_dict, excepcion_de_dict
 from nucleo.horario import (choque, describir_dias, describir_libre, duracion_minutos, hablar_duracion, huecos,
                             interpretar_excepcion)
-from nucleo.horario import ICONO_CATEGORIA, Bloque, inferir_categoria, interpretar_bloque
+from nucleo.horario import ICONO_CATEGORIA, Bloque, inferir_categoria, interpretar_bloque, pausas
+from nucleo.saludo import aviso_despertar
 from nucleo.perfil import interpretar_actividad, leer_hora
 from nucleo.recomendador import describir_plan, recomendar
 
@@ -102,6 +103,30 @@ CATEGORIAS = [   # títulos sueltos (v3.22): inferir_categoria / inferirCategori
     "Laboratorio", "Seminario de tesis", "Oficina", "Chamba", "Gimnasio", "", "trabajar desde casa", "Educación física",
     "Computación Gráfica", "Clases particulares",
 ]
+# v3.25: rutina de la mañana, descansos y traslado de vuelta aparte
+TRABAJO_VUELTA = {**TRABAJO, "id": 1, "categoria": "trabajo", "traslado_vuelta": 65}
+CLASE_TARDE = {"id": 2, "dias": [1, 3], "inicio": "18:30", "fin": "21:00", "titulo": "Clase de redes", "traslado": 0,
+               "categoria": "clase"}
+INGLES = {"id": 3, "dias": [5], "inicio": "08:00", "fin": "12:00", "titulo": "Inglés", "traslado": 15, "categoria": "otro"}
+NOCHE = {"id": 4, "dias": [4], "inicio": "22:00", "fin": "23:59", "titulo": "Turno noche", "traslado": 0}
+PAUSAS = [   # (día, bloques, excepciones, despertar, rutina, descansos)
+    ("2026-10-20", [TRABAJO_VUELTA, CLASE_TARDE], [], "05:30", 30, {"trabajo": 30, "clase": 15}),   # descanso recortado
+    ("2026-10-21", [TRABAJO_VUELTA, CLASE_TARDE], [], "05:30", 30, {"trabajo": 30, "clase": 15}),
+    ("2026-10-22", [TRABAJO, CLASE_TARDE], [], "06:00", 45, {"trabajo": 45, "clase": 15}),         # sin categoría: se deduce
+    ("2026-10-24", [INGLES, TRABAJO], [], "07:00", 0, {"trabajo": 30, "clase": 15}),                # «otro»: sin descanso
+    ("2026-10-23", [TRABAJO_VUELTA, NOCHE], [], "06:00", 30, {"trabajo": 30, "otro": 10}),         # hasta la medianoche
+    ("2026-11-02", [TRABAJO_VUELTA], [{"desde": "2026-11-02", "hasta": "2026-11-02", "filtro": "traba", "titulo": "No trabajo"}],
+     "05:30", 30, {"trabajo": 30}),
+    ("2026-10-21", [TRABAJO_VUELTA], [], "05:30", 30, {}),
+]
+HUECOS_V325 = [   # huecos con pausas como extras y traslado de vuelta aparte
+    ("2026-10-21", [TRABAJO_VUELTA, CLASE_TARDE], "05:30", "23:00", None, 30, [], "05:30", 30, {"trabajo": 30, "clase": 15}),
+    ("2026-10-22", [TRABAJO_VUELTA, CLASE_TARDE], "05:30", "23:00", "2026-10-22 18:40", 30, [], "05:30", 30,
+     {"trabajo": 30, "clase": 15}),
+]
+DESPERTAR = [("05:30", 30, "Miguel"), ("06:00", 0, "Miguel"), ("23:50", 30, "Ana"), ("07:15", 45, "")]
+BLOQUES_TEXTO = [TRABAJO, TRABAJO_VUELTA, {**TRABAJO_VUELTA, "traslado": 0, "traslado_vuelta": 20}, CLASE_TARDE,
+                 {**CLASE_TARDE, "traslado_vuelta": 0}]
 HORAS = [("a las 6:30", "despertar"), ("las 11 de la noche", "dormir"), ("11pm", "dormir"), ("a las 11", "dormir"),
          ("a las 12", "dormir"), ("6", "despertar"), ("7am", "dormir"), ("a las 1 de la mañana", "dormir"),
          ("10:45 p.m.", "dormir"), ("temprano", "despertar"), ("25", "dormir")]
@@ -175,4 +200,106 @@ def calcular_horario() -> dict:
     horas = [{"texto": t, "para": p, "hora": (lambda h: h and f"{h:%H:%M}")(leer_hora(t, p))} for t, p in HORAS]
     return {"excepciones": excepciones, "huecos": salida_huecos, "choques": choques, "planes": planes,
             "textos": textos, "actividades": actividades, "bloques": bloques, "horas": horas,
-            "categorias": categorias, "iconos": ICONO_CATEGORIA}
+            "categorias": categorias, "iconos": ICONO_CATEGORIA, **calcular_v325(), **calcular_v326()}
+
+
+def _pausas(dia, bloques, excs, despertar, rutina, descansos):
+    return pausas(date.fromisoformat(dia), [bloque_de_dict(b) for b in bloques], [excepcion_de_dict(e) for e in excs],
+                  _t(despertar), rutina, descansos)
+
+
+def calcular_v325() -> dict:
+    """Rutina, descansos y traslado de vuelta (v3.25): mismos resultados en el celular."""
+    salida_pausas = [{"dia": d, "bloques": bl, "excepciones": ex, "despertar": de, "rutina": ru, "descansos": desc,
+                      "resultado": [[a.strftime(F), b.strftime(F), t] for a, b, t in _pausas(d, bl, ex, de, ru, desc)]}
+                     for d, bl, ex, de, ru, desc in PAUSAS]
+    salida_huecos = []
+    for d, bl, de, dormir, ahora, minimo, ex, de2, ru, desc in HUECOS_V325:
+        extras = _pausas(d, bl, ex, de2, ru, desc)
+        libres = huecos(date.fromisoformat(d), [bloque_de_dict(b) for b in bl], _t(de), _t(dormir), _f(ahora), minimo,
+                        [excepcion_de_dict(e) for e in ex], extras)
+        salida_huecos.append({"dia": d, "bloques": bl, "despertar": de, "dormir": dormir, "ahora": ahora, "minimo": minimo,
+                              "rutina": ru, "descansos": desc,
+                              "resultado": [[a.strftime(F), b.strftime(F)] for a, b in libres]})
+    despertar = [{"despertar": de, "rutina": ru, "nombre": n, "resultado": list(aviso_despertar(de, ru, n))}
+                 for de, ru, n in DESPERTAR]
+    textos = [{"bloque": b, "texto": bloque_de_dict(b).describir()} for b in BLOQUES_TEXTO]
+    return {"pausas": salida_pausas, "huecos_v325": salida_huecos, "despertar": despertar, "textos_bloque": textos}
+
+
+# --------------------------------------------------------------------------- v3.26: insistencia
+REAVISOS = [   # (fecha de la tarea, registro de re-avisos, ahora)
+    ("2026-12-07 08:00", None, "2026-12-07 08:05"), ("2026-12-07 08:00", None, "2026-12-07 08:10"),
+    ("2026-12-07 08:00", "2026-12-07 08:00#1", "2026-12-07 08:25"), ("2026-12-07 08:00", "2026-12-07 08:00#1", "2026-12-07 08:30"),
+    ("2026-12-07 08:00", None, "2026-12-07 08:45"),                       # estuvo ocupado: un solo aviso, salta al 2
+    ("2026-12-07 08:00", "2026-12-07 08:00#2", "2026-12-07 09:00"),       # ya se insistió todo
+    ("2026-12-07 08:00", "2026-12-06 08:00#2", "2026-12-07 08:12"),       # registro de ayer (tarea diaria): cuenta de 0
+    ("2026-12-07 08:00", None, "2026-12-07 11:01"),                       # pasadas 3 h: lo cubre el repaso
+    ("2026-12-07 08:00", None, "2026-12-07 07:59"), ("2026-12-07 08:00", "basura", "2026-12-07 08:11"),
+]
+TRANQUILO = [   # (ahora, bloques, excepciones, despertar, dormir, rutina, descansos)
+    ("2026-12-07 09:00", [TRABAJO_VUELTA], [], "05:30", "23:00", 30, {"trabajo": 30}),          # en el trabajo
+    ("2026-12-07 08:00", [TRABAJO_VUELTA], [], "05:30", "23:00", 30, {"trabajo": 30}),          # yendo: el viaje no cuenta
+    ("2026-12-07 05:45", [TRABAJO_VUELTA], [], "05:30", "23:00", 30, {"trabajo": 30}),          # rutina
+    ("2026-12-07 18:50", [TRABAJO_VUELTA], [], "05:30", "23:00", 30, {"trabajo": 30}),          # descanso (llega 18:35)
+    ("2026-12-07 19:10", [TRABAJO_VUELTA], [], "05:30", "23:00", 30, {"trabajo": 30}),          # libre
+    ("2026-12-07 23:30", [TRABAJO_VUELTA], [], "05:30", "23:00", 30, {"trabajo": 30}),          # noche
+    ("2026-12-08 00:30", [], [], "07:00", "01:00", 0, {}),                                      # duerme pasada la medianoche
+    ("2026-12-08 01:30", [], [], "07:00", "01:00", 0, {}),
+    ("2026-12-07 09:00", [TRABAJO_VUELTA], [{"desde": "2026-12-07", "hasta": "2026-12-07", "filtro": "traba",
+                                              "titulo": "No trabajo"}], "05:30", "23:00", 30, {"trabajo": 30}),
+]
+REVISIONES = [   # (día, bloques, excepciones, despertar, dormir, rutina, descanso del trabajo)
+    ("2026-12-07", [TRABAJO_VUELTA, CLASE_TARDE], [], "05:30", "23:00", 30, 30),
+    ("2026-12-07", [TRABAJO], [], "06:00", "22:30", 0, 0),                     # sin categoría: se deduce «trabajo»
+    ("2026-12-12", [TRABAJO_VUELTA, INGLES], [], "07:00", "00:30", 15, 30),    # sábado sin trabajo; duerme a las 00:30
+]
+REVISION_PENDIENTE = [   # (índice de REVISIONES, hechas, ahora, tranquilo)
+    (0, [], "2026-12-07 06:00", None), (0, ["manana"], "2026-12-07 06:30", None), (0, ["manana"], "2026-12-07 19:05", None),
+    (0, ["manana"], "2026-12-07 19:05", "bloque"), (0, ["manana", "tarde"], "2026-12-07 22:10", None),
+    (0, ["manana"], "2026-12-07 21:10", None), (0, [], "2026-12-07 06:10", "pausa"), (2, ["manana"], "2026-12-12 23:31", None),
+]
+_T = lambda titulo, fecha, tipo="tarea": {"titulo": titulo, "fecha": fecha, "tipo": tipo}   # noqa: E731
+RESUMENES = [   # (tareas pendientes, ahora, momento)
+    ([_T("Pagar la luz", "2026-12-06 20:00"), _T("Llamar al banco", "2026-12-07 19:00")], "2026-12-07 18:50", "tarde"),
+    ([], "2026-12-07 22:00", "noche"),
+    ([_T("Cumpleaños de Ana", "2026-12-07 08:00", "evento"), _T("Comprar pan", "2026-12-08 07:00")], "2026-12-07 22:00", "noche"),
+    ([_T(f"Tarea {i}", f"2026-12-0{i} 10:00") for i in range(1, 7)] + [_T("Estudiar", "2026-12-07 06:30"),
+      _T("Reunión", "2026-12-07 09:00", "evento")], "2026-12-07 06:00", "manana"),
+]
+
+
+class _Pendiente:
+    def __init__(self, d: dict):
+        self.titulo, self.fecha, self.es_evento = d["titulo"], _f(d["fecha"]), d["tipo"] == "evento"
+
+
+def calcular_v326() -> dict:
+    """Re-avisos, momentos tranquilos y repaso de pendientes (v3.26): el servidor debe decidir lo mismo."""
+    from nucleo.insistencia import (momento_tranquilo, momentos_revision, reaviso_pendiente, resumen_pendientes,
+                                    revision_pendiente)
+    reavisos = [{"fecha": f, "registro": r, "ahora": a, "resultado": reaviso_pendiente(_f(f), r, _f(a))}
+                for f, r, a in REAVISOS]
+    tranquilo = []
+    for ahora, bl, ex, de, dormir, ru, desc in TRANQUILO:
+        dia = ahora[:10]
+        tranquilo.append({"ahora": ahora, "bloques": bl, "excepciones": ex, "despertar": de, "dormir": dormir,
+                          "rutina": ru, "descansos": desc,
+                          "resultado": momento_tranquilo(_f(ahora), [bloque_de_dict(b) for b in bl],
+                                                         [excepcion_de_dict(e) for e in ex],
+                                                         _pausas(dia, bl, ex, de, ru, desc), _t(de), _t(dormir))})
+    momentos = []
+    for d, bl, ex, de, dormir, ru, dt in REVISIONES:
+        m = momentos_revision(date.fromisoformat(d), [bloque_de_dict(b) for b in bl], [excepcion_de_dict(e) for e in ex],
+                              _t(de), _t(dormir), ru, dt)
+        momentos.append({"dia": d, "bloques": bl, "excepciones": ex, "despertar": de, "dormir": dormir, "rutina": ru,
+                         "descanso_trabajo": dt, "resultado": [[c, x.strftime(F)] for c, x in m]})
+    pendientes = [{"momentos": momentos[i]["resultado"], "hechas": h, "ahora": a, "tranquilo": tq,
+                   "resultado": revision_pendiente([(c, _f(x)) for c, x in momentos[i]["resultado"]], set(h), _f(a), tq)}
+                  for i, h, a, tq in REVISION_PENDIENTE]
+    resumenes = []
+    for tareas, ahora, momento in RESUMENES:
+        r = resumen_pendientes([_Pendiente(t) for t in tareas], _f(ahora), momento)
+        resumenes.append({"tareas": tareas, "ahora": ahora, "momento": momento, "resultado": list(r) if r else None})
+    return {"reavisos": reavisos, "tranquilo": tranquilo, "momentos_revision": momentos,
+            "revision_pendiente": pendientes, "resumenes": resumenes}

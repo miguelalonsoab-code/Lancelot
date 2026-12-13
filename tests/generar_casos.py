@@ -123,6 +123,9 @@ COMANDOS = [
     "Computación Gráfica es clase", "computación gráfica es una clase", "marca inglés como otro",
     "pon Trabajo en Sanna como trabajo", "la categoría de IHC es curso", "categoría de inglés: otra cosa",
     "cambia el bloque de redes como clase", "Interacción Humano Computador es un curso", "la chamba es trabajo",
+    # v3.25: traslado de vuelta
+    "para volver del trabajo tardo 1 hora y 5 minutos", "de regreso de la universidad son 50 min",
+    "del trabajo a casa me demoro 70 minutos", "al trabajo tardo 45 minutos", "del 5 al 10 de enero vacaciones",
     "esto es otro tema", "hoy es clase de redes", "mañana es trabajo", "esto es trabajo", "inglés es otro",
     "mañana 8pm clase de redes", "marca la tarea como hecha",
 ]

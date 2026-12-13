@@ -92,6 +92,15 @@ def buscar_por_nombre(nombre: str, bloques: list["Bloque"]) -> list["Bloque"]:
     return iguales or [b for b in bloques if buscado in normalizar(b.titulo)]
 
 
+def describir_traslado(ida: int, vuelta: int) -> str:
+    """v3.25: ' · traslado 45 min' si ida y vuelta son iguales; ' · ida 45 min, vuelta 1 h 5 min' si no; '' sin traslado."""
+    if not ida and not vuelta:
+        return ""
+    if ida == vuelta:
+        return f" · traslado {duracion_minutos(ida)}"
+    return f" · ida {duracion_minutos(ida)}, vuelta {duracion_minutos(vuelta)}"
+
+
 def siguiente_categoria(categoria: str) -> str:
     """Para el botón que cambia la categoría: trabajo -> clase -> otro -> trabajo."""
     return CATEGORIAS[(CATEGORIAS.index(categoria) + 1) % len(CATEGORIAS)] if categoria in CATEGORIAS else "otro"
@@ -106,15 +115,21 @@ class Bloque:
     id: int | None = None
     traslado: int = 0            # minutos de viaje: se restan ANTES y DESPUÉS del bloque
     categoria: str = "otro"      # 'trabajo' | 'clase' | 'otro' (v3.22): solo cambia colores y avisos, no las horas libres
+    traslado_vuelta: int | None = None   # v3.25: minutos para volver (esperar el bus + viaje); None = igual que la ida
 
     def __post_init__(self):
         if self.categoria not in CATEGORIAS:         # un dato raro (de la base o de la red) nunca rompe la vista
             self.categoria = "otro"
 
+    @property
+    def vuelta(self) -> int:
+        """Minutos de traslado DESPUÉS del bloque (v3.25): la vuelta si la anotaste aparte, si no, la ida."""
+        return self.traslado if self.traslado_vuelta is None else self.traslado_vuelta
+
     def describir(self) -> str:
-        """'lun a vie 09:00–18:00 · Trabajo' (+ ' · traslado 45 min' si tiene traslado)"""
+        """'lun a vie 09:00–18:00 · Trabajo' (+ ' · traslado 45 min', o ' · ida 45 min, vuelta 1 h 5 min')"""
         texto = f"{describir_dias(self.dias)} {self.inicio:%H:%M}–{self.fin:%H:%M} · {self.titulo}"
-        return texto + (f" · traslado {duracion_minutos(self.traslado)}" if self.traslado else "")
+        return texto + describir_traslado(self.traslado, self.vuelta)
 
     @property
     def cuando(self) -> str:
@@ -417,9 +432,45 @@ def ocupado(dia: date, bloques: list[Bloque], excepciones: list[Excepcion] = (),
     y los 'extras' (tareas y eventos con duración, "examen de 8 a 10"): [(inicio, fin, título)].
     """
     salida = [(datetime.combine(dia, b.inicio) - timedelta(minutes=b.traslado),
-               datetime.combine(dia, b.fin) + timedelta(minutes=b.traslado), b.titulo)
+               datetime.combine(dia, b.fin) + timedelta(minutes=b.vuelta), b.titulo)
               for b in del_dia(dia, bloques, excepciones)]
     salida += [x for x in extras if x[0].date() == dia]
+    return sorted(salida)
+
+
+# --------------------------------------------------------------------------- pausas (v3.25)
+TITULO_RUTINA = "Rutina de la mañana"
+TITULO_DESCANSO = "Descanso"
+MINIMO_PAUSA = 5                 # un descanso que el bloque siguiente deja en menos de 5 min no se anota
+
+
+def pausas(dia: date, bloques: list[Bloque], excepciones: list[Excepcion], despertar: int | time,
+           rutina: int = 0, descansos: dict[str, int] | None = None) -> list[tuple[datetime, datetime, str]]:
+    """
+    Tiempo que NO es libre aunque no tengas nada anotado, para que Lancelot no te sugiera cosas encima:
+      - la rutina de la mañana: 'rutina' minutos desde que despiertas (levantarte, asearte, desayunar);
+      - un descanso después de cada bloque, según su categoría ({"trabajo": 30, "clase": 15}), que empieza
+        cuando llegas (fin del bloque + traslado de vuelta) y nunca se mete en el bloque siguiente.
+    Devuelve [(inicio, fin, título)] ordenado, en el mismo formato que los 'extras' de huecos().
+    """
+    despertar = despertar if isinstance(despertar, time) else time(despertar)
+    salida = []
+    if rutina > 0:
+        a = datetime.combine(dia, despertar)
+        salida.append((a, a + timedelta(minutes=rutina), TITULO_RUTINA))
+    del_d = del_dia(dia, bloques, excepciones)
+    for b in del_d:
+        m = (descansos or {}).get(b.categoria, 0)
+        if m <= 0 or b.fin >= time(23, 59):                # «hasta la medianoche»: no hay después
+            continue
+        a = datetime.combine(dia, b.fin) + timedelta(minutes=b.vuelta)
+        fin = a + timedelta(minutes=m)
+        siguientes = [datetime.combine(dia, x.inicio) - timedelta(minutes=x.traslado)
+                      for x in del_d if x is not b and x.inicio >= b.fin]
+        if siguientes:
+            fin = min(fin, min(siguientes))
+        if fin - a >= timedelta(minutes=MINIMO_PAUSA):
+            salida.append((a, fin, TITULO_DESCANSO))
     return sorted(salida)
 
 

@@ -20,7 +20,7 @@ import {
 import { avisosPrevios, describirAvisos, describirRango, interpretar as interpretarBase, REPETICIONES, TIPOS }
   from "./comun/interprete.js";
 import { BolsaFrases, REFLEXIONES } from "./comun/frases.js";
-import { CATEGORIAS, ICONO_CATEGORIA, NOMBRE_CATEGORIA, buscarPorNombre, categoriaDe, heredarCategoria, coincide, describirBloque, describirExcepcion, describirLibre, duracionMinutos, hablarDuracion, interpretarBloque,
+import { CATEGORIAS, ICONO_CATEGORIA, NOMBRE_CATEGORIA, buscarPorNombre, categoriaDe, heredarCategoria, vueltaDe, coincide, describirBloque, describirExcepcion, describirLibre, duracionMinutos, hablarDuracion, interpretarBloque,
   interpretarExcepcion, isoDia, leerDuracion, lunesDe, minutos } from "./comun/horario.js";
 import { opcionesReprogramar } from "./comun/planificador.js";
 import { describirActividad, interpretarActividad, leerHora } from "./comun/perfil.js";
@@ -31,7 +31,7 @@ import { actividadesQueNombra, combinar, esSugerida, hechasEntre, horasLibres, p
 
 const ZONA = "America/Lima";
 const NOMBRE = "Miguel";
-const VERSION_APP = "1.9";
+const VERSION_APP = "1.11";
 
 const $ = (id) => document.getElementById(id);
 const ahora = () => ahoraEn(ZONA);
@@ -525,7 +525,7 @@ async function comando(c) {
   if (c.accion === "vencidas_manana") return todasAManana();
   if (["sugerir", "agendar_plan", "actividad_hecha", "excepcion", "excepciones", "libre", "horario_ver",
        "actividad", "actividades", "borrar_actividad", "horario_agregar", "horario_borrar", "despertar", "dormir",
-       "meta_estudio", "perfil", "categoria"].includes(c.accion)) {
+       "meta_estudio", "perfil", "categoria", "traslado", "traslado_vuelta"].includes(c.accion)) {
     return comandoDelHorario(c, now);
   }
   decir("Eso lo hago en la laptop. Aquí anoto tareas, te digo tu agenda, tus horas libres y qué hacer, " +
@@ -556,6 +556,19 @@ async function comandoDelHorario(c, now) {
     const buscado = normalizarSimple(c.texto || "");
     const b = x.horario.find((y) => buscado && normalizarSimple(y.titulo).includes(buscado));
     return b ? quitarBloque(b) : decir(`No encontré «${c.texto}» en tu horario.`);
+  }
+  if (c.accion === "traslado" || c.accion === "traslado_vuelta") {   // v3.25: «para volver del trabajo tardo 1 hora»
+    const d = leerDuracion(normalizarSimple(c.destino || ""));
+    const bloques = buscarPorNombre(c.texto || "", x.horario).filter((b) => b.id != null);
+    if (!d) return decir("No entendí cuánto tardas. Por ejemplo: «para volver del trabajo tardo 1 hora».");
+    if (!bloques.length) return decir(`No encontré «${c.texto}» en tu horario.`);
+    const vuelta = c.accion === "traslado_vuelta";
+    for (const b of bloques) {
+      if (!(await accion("traslado_bloque", { id: b.id, ...(vuelta ? { vuelta: d[0] } : { ida: d[0] }) }))) return null;
+    }
+    decir(`Anotado: ${duracionMinutos(d[0])} para ${vuelta ? "volver de" : "llegar a"} ${bloques[0].titulo}. Ya lo resto de tus horas libres.`);
+    pintar();
+    return null;
   }
   if (c.accion === "categoria") {                    // v3.24: «computación gráfica es clase»
     const bloques = buscarPorNombre(c.texto || "", x.horario);
@@ -671,8 +684,21 @@ async function quitarBloque(b) {
 async function guardarPerfil(datos) {
   if (!(await accion("perfil", datos))) return;
   const p = ctx().perfil;
-  decir(`Guardado: despiertas ${p.despertar}, duermes ${p.dormir}, meta de estudio ${duracionMinutos(p.meta_estudio)}.`);
+  decir(`Guardado: despiertas ${p.despertar}, duermes ${p.dormir}, meta de estudio ${duracionMinutos(p.meta_estudio)}; ` +
+    `rutina ${duracionMinutos(p.minutos_para_arrancar ?? 30)}, descanso ${duracionMinutos(p.descanso_trabajo ?? 30)} tras el trabajo ` +
+    `y ${duracionMinutos(p.descanso_clase ?? 15)} tras clase.`);
   pintar();
+}
+
+/** v3.25: los campos «ida» y «vuelta» de un bloque. La vuelta igual a la ida se guarda como null («igual»). */
+async function guardarTraslado(b, ida, vuelta) {
+  if (b.id == null) return decir("Ese bloque todavía no llegó a la laptop: espera a que sincronice.");
+  if (ida === (b.traslado || 0) && vuelta === vueltaDe(b)) return decir("No cambiaste nada.");
+  if (!(await accion("traslado_bloque", { id: b.id, ida, vuelta: vuelta === ida ? null : vuelta }))) return null;
+  decir(`Traslado de ${b.titulo}: ${duracionMinutos(ida)} de ida y ${duracionMinutos(vuelta)} de vuelta.`);
+  pintar();
+  if (hojaAbierta) mostrarMisCosas();
+  return null;
 }
 
 async function quitarExcepcion(e) {
@@ -696,14 +722,25 @@ function mostrarMisCosas() {
   // v3.23: cada bloque con su color, y debajo el selector Trabajo · Clase · Otro (botones con aria-pressed)
   const filaBloque = (b) => {
     const actual = categoriaDe(b);
-    const pendiente = b.pendiente ? "esperando a la laptop" : b.categoriaPendiente ? "categoría: esperando a la laptop" : null;
+    const pendiente = b.pendiente ? "esperando a la laptop"
+      : b.categoriaPendiente || b.trasladoPendiente ? "cambios: esperando a la laptop" : null;
+    // v3.25: traslado de ida y de vuelta (la vuelta incluye esperar el bus)
+    const minutosCampo = (valor, aria) => el("input", { type: "number", min: 0, max: 240, step: 5, value: valor, inputmode: "numeric",
+      "aria-label": aria, disabled: b.id == null });
+    const ida = minutosCampo(b.traslado || 0, `Minutos de ida a ${b.titulo}`);
+    const vuelta = minutosCampo(vueltaDe(b), `Minutos de vuelta de ${b.titulo}`);
+    const leer = (n) => Math.max(0, Math.min(240, Math.round(Number(n.value) || 0)));
     return el("div", { class: "mi-fila mi-bloque", "data-cat": actual },
       el("span", {}, el("span", { class: "mi-tit" }, el("i", { class: "cat-punto" }), b.titulo),
         el("span", { class: "mi-det" }, describirBloque(b).split(" · ")[0]), pendiente && el("span", { class: "mi-det" }, pendiente)),
       b.id == null ? null : el("button", { class: "b-mini quitar", onclick: () => quitarBloque(b), "aria-label": `Quitar ${b.titulo}` }, icono("x", 18)),
       el("div", { class: "cat-sel", role: "group", "aria-label": `Categoría de ${b.titulo}` },
         CATEGORIAS.map((c) => el("button", { type: "button", "aria-pressed": String(c === actual), disabled: b.id == null,
-          onclick: () => cambiarCategoria(b, c) }, icono(ICONO_CATEGORIA[c], 14), NOMBRE_CATEGORIA[c]))));
+          onclick: () => cambiarCategoria(b, c) }, icono(ICONO_CATEGORIA[c], 14), NOMBRE_CATEGORIA[c]))),
+      el("div", { class: "traslado-campos" },
+        el("label", {}, "Ida (min)", ida), el("label", {}, "Vuelta (min)", vuelta),
+        el("button", { class: "b-secundario", disabled: b.id == null, onclick: () => guardarTraslado(b, leer(ida), leer(vuelta)) },
+          "Guardar")));
   };
   const hoy = soloFecha(ahora());
   const [semana] = hechasEntre(x, lunesDe(hoy), hoy);
@@ -714,22 +751,36 @@ function mostrarMisCosas() {
   const despertar = el("input", { type: "time", value: x.perfil.despertar, "aria-label": "Me despierto" });
   const dormir = el("input", { type: "time", value: x.perfil.dormir, "aria-label": "Me duermo" });
   const meta = el("input", { type: "number", min: 0, max: 600, step: 10, value: x.perfil.meta_estudio, "aria-label": "Meta de estudio (min)" });
+  // v3.25: tiempo que no es libre aunque no tengas nada anotado
+  const minutos = (valor, aria) => el("input", { type: "number", min: 0, max: 240, step: 5, value: valor, inputmode: "numeric", "aria-label": aria });
+  const rutina = minutos(x.perfil.minutos_para_arrancar ?? 30, "Rutina de la mañana (min)");
+  const descansoTrabajo = minutos(x.perfil.descanso_trabajo ?? 30, "Descanso tras el trabajo (min)");
+  const descansoClase = minutos(x.perfil.descanso_clase ?? 15, "Descanso tras clase (min)");
   abrirHoja("Tu horario y tu perfil",
     el("h3", { class: "mi-sec" }, "horario fijo"),
     x.horario.length ? x.horario.map(filaBloque) : el("p", { class: "sub" }, "Vacío. Agrega tu trabajo y tus clases."),
     el("div", { class: "fila" }, nuevoBloque, el("button", { class: "b-secundario", onclick: agregarB }, "Agregar al horario")),
-    el("h3", { class: "mi-sec" }, "sueño y meta de estudio"),
+    el("h3", { class: "mi-sec" }, "sueño, meta y descansos"),
     el("div", { class: "perfil-campos" },
-      el("label", {}, "Me despierto", despertar), el("label", {}, "Me duermo", dormir), el("label", {}, "Meta (min/día)", meta)),
+      el("label", {}, "Me despierto", despertar), el("label", {}, "Me duermo", dormir), el("label", {}, "Meta (min/día)", meta),
+      el("label", {}, "Rutina mañana (min)", rutina), el("label", {}, "Descanso trabajo (min)", descansoTrabajo),
+      el("label", {}, "Descanso clase (min)", descansoClase)),
+    el("p", { class: "sub" }, "En la rutina y los descansos no te sugiero nada: es tu tiempo para arrancar o recuperarte."),
     el("button", { class: "b-secundario", onclick: async () => {
       const datos = {};
       if (despertar.value && despertar.value !== x.perfil.despertar) datos.despertar = despertar.value;
       if (dormir.value && dormir.value !== x.perfil.dormir) datos.dormir = dormir.value;
       if (meta.value !== "" && Number(meta.value) !== x.perfil.meta_estudio) datos.meta_estudio = Math.round(Number(meta.value));
+      const enteros = [["rutina", rutina, x.perfil.minutos_para_arrancar ?? 30], ["descanso_trabajo", descansoTrabajo, x.perfil.descanso_trabajo ?? 30],
+        ["descanso_clase", descansoClase, x.perfil.descanso_clase ?? 15]];
+      for (const [clave, campo, antes] of enteros) {
+        const valor = Math.max(0, Math.min(240, Math.round(Number(campo.value) || 0)));
+        if (campo.value !== "" && valor !== antes) datos[clave] = valor;
+      }
       if (!Object.keys(datos).length) return decir("No cambiaste nada.");
       await guardarPerfil(datos);
       mostrarMisCosas();
-    } }, "Guardar sueño y meta"),
+    } }, "Guardar sueño, meta y descansos"),
     el("h3", { class: "mi-sec" }, "días libres"),
     x.excepciones.length ? x.excepciones.map((e) => filaQuitar(describirExcepcion(e),
       e.pendiente ? "esperando a la laptop" : e.filtro ? "solo ese bloque" : "todo el horario",

@@ -160,6 +160,15 @@ class SemanaCalendario(QWidget):
                     p.setPen(Qt.NoPen)
                     if rect.height() >= ALTO_MINIMO_NOMBRE:             # v3.24: también llevan su nombre
                         self._escribir_nombre(p, rect, it.titulo, Z["tinta"])
+                elif it.tipo == "pausa":
+                    # v3.25: rutina y descanso: ni libre ni ocupado; franja tenue con borde punteado
+                    p.setBrush(Z["superficie_alta"])
+                    p.setPen(QPen(Z["tinta_suave"], 1, Qt.DotLine))
+                    p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
+                    p.setPen(Qt.NoPen)
+                    if rect.height() >= ALTO_MINIMO_NOMBRE:
+                        self._escribir_nombre(p, rect, "Rutina" if it.titulo.startswith("Rutina") else it.titulo,
+                                              Z["tinta_suave"])
                 else:
                     p.setBrush(COLOR.get(it.tipo, Z["linea"]))
                     p.drawRoundedRect(rect, 4, 4)

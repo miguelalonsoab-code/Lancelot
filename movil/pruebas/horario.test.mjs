@@ -99,3 +99,54 @@ test("v3.23: un bloque nuevo con el mismo nombre hereda la categoría (como here
   assert.equal(heredarCategoria({ titulo: "Clase de Redes", categoria: "otro" }, hay).categoria, "clase", "sin categoría: la deduce");
   assert.equal(heredarCategoria({ titulo: "Inglés", categoria: "otro" }, hay).categoria, "otro");
 });
+
+// v3.25: rutina de la mañana, descansos, traslado de vuelta aparte y aviso para despertar
+import { describirBloque, pausasDelDia } from "../publico/comun/horario.js";
+import { avisoDespertar } from "../publico/comun/frases.js";
+const filas = (l) => l.map(([a, b, t]) => (t === undefined ? [aTexto(a), aTexto(b)] : [aTexto(a), aTexto(b), t]));
+for (const c of horario.pausas) {
+  test(`pausas · ${c.dia} (${c.despertar}, rutina ${c.rutina})`, () =>
+    assert.deepEqual(filas(pausasDelDia(deIsoDia(c.dia), c.bloques, c.excepciones, c.despertar, c.rutina, c.descansos)), c.resultado));
+}
+for (const c of horario.huecos_v325) {
+  test(`huecos con pausas · ${c.dia} ${c.ahora || ""}`, () => {
+    const extras = pausasDelDia(deIsoDia(c.dia), c.bloques, [], c.despertar, c.rutina, c.descansos);
+    assert.deepEqual(filas(huecos(deIsoDia(c.dia), c.bloques, c.despertar, c.dormir, c.ahora ? desdeTexto(c.ahora) : null,
+      c.minimo, [], extras)), c.resultado);
+  });
+}
+for (const c of horario.despertar) {
+  test(`aviso para despertar · ${c.despertar} rutina ${c.rutina}`, () =>
+    assert.deepEqual(avisoDespertar(c.despertar, c.rutina, c.nombre), c.resultado));
+}
+for (const c of horario.textos_bloque) {
+  test(`texto del bloque · ${c.texto}`, () => assert.equal(describirBloque(c.bloque), c.texto));
+}
+
+// v3.26: insistencia (re-avisos, momentos tranquilos y repaso de pendientes): lo mismo que nucleo/insistencia.py
+import { momentoTranquilo, momentosRevision, reavisoPendiente, resumenPendientes, revisionPendiente }
+  from "../publico/comun/insistencia.js";
+for (const c of horario.reavisos) {
+  test(`re-aviso · ${c.fecha} registro ${c.registro} a las ${c.ahora.slice(11)}`, () =>
+    assert.equal(reavisoPendiente(f(c.fecha), c.registro, f(c.ahora)), c.resultado));
+}
+for (const c of horario.tranquilo) {
+  test(`momento tranquilo · ${c.ahora} (${c.despertar}–${c.dormir})`, () => {
+    const pausas = pausasDelDia(deIsoDia(c.ahora.slice(0, 10)), c.bloques, c.excepciones, c.despertar, c.rutina, c.descansos);
+    assert.equal(momentoTranquilo(f(c.ahora), c.bloques, c.excepciones, pausas, c.despertar, c.dormir), c.resultado);
+  });
+}
+for (const c of horario.momentos_revision) {
+  test(`momentos de repaso · ${c.dia} (${c.despertar}–${c.dormir})`, () =>
+    assert.deepEqual(momentosRevision(deIsoDia(c.dia), c.bloques, c.excepciones, c.despertar, c.dormir, c.rutina,
+      c.descanso_trabajo).map(([k, x]) => [k, aTexto(x)]), c.resultado));
+}
+for (const c of horario.revision_pendiente) {
+  test(`repaso pendiente · ${c.ahora} hechas [${c.hechas}] ${c.tranquilo || ""}`, () =>
+    assert.equal(revisionPendiente(c.momentos.map(([k, x]) => [k, f(x)]), new Set(c.hechas), f(c.ahora), c.tranquilo),
+      c.resultado));
+}
+for (const c of horario.resumenes) {
+  test(`resumen de pendientes · ${c.momento} ${c.ahora}`, () =>
+    assert.deepEqual(resumenPendientes(c.tareas, f(c.ahora), c.momento), c.resultado));
+}

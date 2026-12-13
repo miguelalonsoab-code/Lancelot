@@ -34,8 +34,8 @@ from interfaz.semana_cal import SemanaCalendario
 from nucleo.almacen import Tarea
 from nucleo.comandos import Comando, interpretar_comando
 from nucleo.estadisticas import ResumenSemana, describir_semana, rango
-from nucleo.horario import (CATEGORIAS, ICONO_CATEGORIA, NOMBRE_CATEGORIA, Bloque, Excepcion, coincide, duracion,
-                            duracion_minutos)
+from nucleo.horario import (CATEGORIAS, ICONO_CATEGORIA, NOMBRE_CATEGORIA, TITULO_RUTINA, Bloque, Excepcion, coincide,
+                            duracion)
 from nucleo.recomendador import NOMBRE_MOMENTO
 from nucleo.perfil import Perfil
 from nucleo.interprete import (REPETICIONES, TIPOS, avisos_previos, describir_atraso, describir_avisos,
@@ -87,6 +87,7 @@ DESCRIPCION_COMANDO = {
     "actividades": "decirte tus actividades",
     "borrar_actividad": "borrar la actividad «{texto}»",
     "traslado": "anotar cuánto tardas en llegar a «{texto}»",
+    "traslado_vuelta": "anotar cuánto tardas en volver de «{texto}»",
 }
 
 Z = ZAFIRO
@@ -232,6 +233,8 @@ class Panel(QWidget):
     excepcion_borrar_pedido = Signal(int)             # id de la excepción (v3.14)
     aprendido_borrar_pedido = Signal(str, str)        # (nombre, momento) que ya no se sugiere (v3.17)
     perfil_guardar_pedido = Signal(object, object, int)  # despertar (time), dormir (time), meta de estudio (min)
+    perfil_completo_pedido = Signal(object)           # v3.25: {despertar, dormir, meta, rutina, descanso_trabajo, descanso_clase}
+    bloque_traslado_pedido = Signal(int, int, int)    # v3.25: id del bloque, minutos de ida, minutos de vuelta
     actividad_agregar_pedido = Signal(str)            # "gimnasio 1 hora 3 veces por semana en la tarde"
     actividad_borrar_pedido = Signal(int)
     actividad_hecha_pedido = Signal(int)              # ✓ hoy (v3.15): marca o desmarca
@@ -411,13 +414,25 @@ class Panel(QWidget):
         self.campo_despertar = QTimeEdit(displayFormat="HH:mm")
         self.campo_dormir = QTimeEdit(displayFormat="HH:mm")
         self.campo_meta = QSpinBox(minimum=10, maximum=720, singleStep=10, suffix=" min al día")
+        # v3.25: tiempo que no es libre aunque no tengas nada anotado
+        self.campo_rutina = QSpinBox(minimum=0, maximum=240, singleStep=5, suffix=" min",
+                                     toolTip="Desde que despiertas: levantarte, asearte, desayunar. Nada se sugiere en ese rato.")
+        self.campo_descanso_trabajo = QSpinBox(minimum=0, maximum=240, singleStep=5, suffix=" min",
+                                               toolTip="Desde que llegas del trabajo (después del traslado de vuelta)")
+        self.campo_descanso_clase = QSpinBox(minimum=0, maximum=240, singleStep=5, suffix=" min",
+                                             toolTip="Después de una clase")
         b_guardar_perfil = QPushButton("Guardar", objectName="agregar", cursor=Qt.PointingHandCursor)
-        b_guardar_perfil.clicked.connect(lambda: self.perfil_guardar_pedido.emit(
-            self.campo_despertar.time().toPython(), self.campo_dormir.time().toPython(), self.campo_meta.value()))
+        b_guardar_perfil.clicked.connect(lambda: self.perfil_completo_pedido.emit({
+            "despertar": self.campo_despertar.time().toPython(), "dormir": self.campo_dormir.time().toPython(),
+            "meta": self.campo_meta.value(), "rutina": self.campo_rutina.value(),
+            "descanso_trabajo": self.campo_descanso_trabajo.value(), "descanso_clase": self.campo_descanso_clase.value()}))
         formulario = QFormLayout()
         formulario.addRow("Me despierto", self.campo_despertar)
         formulario.addRow("Me duermo", self.campo_dormir)
         formulario.addRow("Meta de estudio", self.campo_meta)
+        formulario.addRow("Rutina de la mañana", self.campo_rutina)
+        formulario.addRow("Descanso tras el trabajo", self.campo_descanso_trabajo)
+        formulario.addRow("Descanso tras clase", self.campo_descanso_clase)
         formulario.addRow("", b_guardar_perfil)
         self.entrada_actividad = QLineEdit(placeholderText="gimnasio 1 hora 3 veces por semana en la tarde")
         self.entrada_actividad.returnPressed.connect(self._al_agregar_actividad)
@@ -726,8 +741,10 @@ class Panel(QWidget):
         for campo, valor in ((self.campo_despertar, p.despertar), (self.campo_dormir, p.dormir)):
             if not campo.hasFocus():                   # no pisar lo que estás escribiendo
                 campo.setTime(QTime(valor.hour, valor.minute))
-        if not self.campo_meta.hasFocus():
-            self.campo_meta.setValue(p.meta_estudio)
+        for campo, valor in ((self.campo_meta, p.meta_estudio), (self.campo_rutina, p.rutina),
+                             (self.campo_descanso_trabajo, p.descanso_trabajo), (self.campo_descanso_clase, p.descanso_clase)):
+            if not campo.hasFocus():
+                campo.setValue(valor)
         self.lista_actividades.clear()
         for a in p.actividades:
             fila = QWidget()
@@ -767,11 +784,12 @@ class Panel(QWidget):
         self.sugerencias_hoy.setVisible(bool(sugerencias))
         self.lista_horario.clear()
         for b in bloques:
-            self._fila_horario(b.titulo, b.cuando + (f" · traslado de {duracion_minutos(b.traslado)} antes y después"
-                                                     if b.traslado else ""),
+            self._fila_horario(b.titulo, b.cuando,
                                "Quitar del horario", lambda _=False, i=b.id: self.bloque_borrar_pedido.emit(i),
                                categoria=b.categoria,
-                               al_categoria=lambda c, i=b.id: self.bloque_categoria_pedido.emit(i, c))
+                               al_categoria=lambda c, i=b.id: self.bloque_categoria_pedido.emit(i, c),
+                               traslado=(b.traslado, b.vuelta),
+                               al_traslado=lambda ida, vuelta, i=b.id: self.bloque_traslado_pedido.emit(i, ida, vuelta))
         if not bloques:
             vacio = QListWidgetItem("Todavía no anotaste tu horario. Escríbelo arriba.", self.lista_horario)
             vacio.setFlags(Qt.NoItemFlags)
@@ -793,11 +811,12 @@ class Panel(QWidget):
                                lambda _=False, n=nombre, m=momento: self.aprendido_borrar_pedido.emit(n, m))
 
     def _fila_horario(self, titulo: str, detalle: str, ayuda: str, al_borrar, categoria: str | None = None,
-                      al_categoria=None):
+                      al_categoria=None, traslado: tuple[int, int] | None = None, al_traslado=None):
         """
         Una fila de la lista. Con 'categoria' (solo los bloques) lleva su punto de color y, debajo, el selector
         Trabajo · Clase · Otro (v3.23; antes era un botón que daba la vuelta). al_categoria(categoria) se llama al
-        tocar una opción.
+        tocar una opción. Con 'traslado' (ida, vuelta) lleva además los dos campos para editarlos (v3.25):
+        al_traslado(ida, vuelta) se llama al terminar de editar uno.
         """
         fila = QWidget()
         nombre = QLabel(titulo, objectName="fila_titulo", wordWrap=True)
@@ -814,6 +833,9 @@ class Panel(QWidget):
         if categoria and al_categoria:
             textos.addSpacing(4)
             textos.addLayout(self._selector_categoria(categoria, al_categoria))
+        if traslado is not None and al_traslado:
+            textos.addSpacing(4)
+            textos.addLayout(self._campos_traslado(*traslado, al_traslado))
         capa = QHBoxLayout(fila)
         capa.setContentsMargins(4, 8, 4, 8)
         capa.addLayout(textos, 1)
@@ -834,6 +856,37 @@ class Panel(QWidget):
             b.setAccessibleName(f"Categoría {NOMBRE_CATEGORIA[c]}")
             b.clicked.connect(lambda _=False, c=c: al_elegir(c))
             fila.addWidget(b)
+        fila.addStretch()
+        return fila
+
+    @staticmethod
+    def _campos_traslado(ida: int, vuelta: int, al_cambiar) -> QHBoxLayout:
+        """
+        v3.25: «Traslado  ida [45 min]  vuelta [70 min]». La vuelta incluye esperar el bus. Se guarda al terminar
+        de editar (Enter o al salir del campo), no en cada flecha.
+        """
+        fila = QHBoxLayout()
+        fila.setSpacing(6)
+        etiqueta = QLabel("Traslado", objectName="fila_detalle")
+        campo_ida = QSpinBox(minimum=0, maximum=240, singleStep=5, suffix=" min", value=ida, objectName="traslado_ida",
+                             toolTip="Minutos para llegar (antes del bloque)")
+        campo_vuelta = QSpinBox(minimum=0, maximum=240, singleStep=5, suffix=" min", value=vuelta,
+                                objectName="traslado_vuelta", toolTip="Minutos para volver: esperar el bus + viaje")
+        campo_ida.setAccessibleName("Traslado de ida en minutos")
+        campo_vuelta.setAccessibleName("Traslado de vuelta en minutos")
+        hecho = {"ultimo": (ida, vuelta)}
+
+        def guardar():
+            valores = (campo_ida.value(), campo_vuelta.value())
+            if valores != hecho["ultimo"]:              # editingFinished también salta al perder el foco sin cambios
+                hecho["ultimo"] = valores
+                al_cambiar(*valores)
+        campo_ida.editingFinished.connect(guardar)
+        campo_vuelta.editingFinished.connect(guardar)
+        fila.addWidget(etiqueta)
+        for texto, campo in (("ida", campo_ida), ("vuelta", campo_vuelta)):
+            fila.addWidget(QLabel(texto, objectName="fila_detalle"))
+            fila.addWidget(campo)
         fila.addStretch()
         return fila
 
@@ -864,6 +917,7 @@ class Panel(QWidget):
         capa.setVerticalSpacing(4)
         muestras = [(NOMBRE_CATEGORIA[c], f"background: {COLORES['bloque_' + c]};") for c in CATEGORIAS] + [
             ("Libre", f"background: {ZAFIRO['acento_suave']}; border: 1px solid {ZAFIRO['linea_fuerte']};"),
+            ("Rutina / descanso", f"background: {ZAFIRO['superficie_alta']}; border: 1px dotted {ZAFIRO['tinta_suave']};"),
             ("No va ese día", f"background: transparent; border: 1px dashed {ZAFIRO['linea_fuerte']};"),
             ("Tarea", f"background: {ZAFIRO['superficie_alta']}; border: 2px solid {ZAFIRO['linea_fuerte']};"),
             ("Evento", f"background: {ZAFIRO['superficie_alta']}; border: 2px solid {ZAFIRO['destaque']};")]
@@ -968,7 +1022,7 @@ class Panel(QWidget):
         fila = QWidget()
         if i.tipo == "excepcion":
             hora = "Todo el día"
-        elif i.fin and i.tipo in ("bloque", "libre"):
+        elif i.fin and i.tipo in ("bloque", "libre", "pausa"):
             hora = f"{i.inicio:%H:%M}–{i.fin:%H:%M}"
         else:
             hora = f"{i.inicio:%H:%M}"
@@ -986,7 +1040,10 @@ class Panel(QWidget):
             nombre.setFont(fuente)
         textos = QVBoxLayout()
         textos.setSpacing(1)
-        dibujo = {"libre": "reloj", "evento": "calendario"}.get(i.tipo) or ("bombilla" if i.sugerida else None)
+        if i.tipo == "pausa":                    # v3.25: rutina de la mañana (amanecer) o descanso (taza)
+            dibujo = "amanecer" if i.titulo == TITULO_RUTINA else "taza"
+        else:
+            dibujo = {"libre": "reloj", "evento": "calendario"}.get(i.tipo) or ("bombilla" if i.sugerida else None)
         _agregar(textos, _con_icono(nombre, dibujo, ZAFIRO["destaque"] if i.tipo == "evento" else ZAFIRO["acento_tinta"]))
         if detalle:
             textos.addWidget(QLabel(detalle, objectName="fila_detalle", wordWrap=True))   # texto, no fecha: Manrope

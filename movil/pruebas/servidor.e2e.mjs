@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ece from "http_ece";
 import { b64url } from "../src/push.js";
-import { aTexto, ahoraEn, sumarMinutos } from "../publico/comun/fechas.js";
+import { aTexto, ahoraEn, desdeTexto, sumarMinutos } from "../publico/comun/fechas.js";
 
 const PUERTO = 8790 + Math.floor(Math.random() * 100);
 const BASE = `http://127.0.0.1:${PUERTO}`;
@@ -78,7 +78,7 @@ const ahora = () => ahoraEn("America/Lima");
 test("sin clave no se puede leer nada", async () => {
   assert.equal((await api("/api/tareas", { clave: "otra" })).estado, 401);
   const estado = await api("/api/estado", { clave: "" });
-  assert.deepEqual(estado.datos, { ok: true, version: "1.8", configurado: true });
+  assert.deepEqual(estado.datos, { ok: true, version: "2.0", configurado: true });
 });
 
 test("agregar con texto libre, preguntar lo que falta y listar", async () => {
@@ -439,7 +439,7 @@ test("v3.20: aviso de hueco libre en el celular (una vez, y no si la laptop ya l
   const hm = (f) => `${dos(f.getUTCHours())}:${dos(f.getUTCMinutes())}`;
   const fin = sumarMinutos(now, -10);                       // "saliste del trabajo" hace 10 minutos
   const base = { version: 1, perfil: { despertar: "00:00", dormir: "23:59", meta_estudio: 0, minutos_para_arrancar: 0,
-    avisar_huecos: true }, horario: [{ dias: [0, 1, 2, 3, 4, 5, 6], inicio: hm(new Date(Math.max(sumarMinutos(fin, -120), Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())))), fin: hm(fin),
+    avisar_huecos: true, descanso_trabajo: 0, avisar_despertar: false }, horario: [{ dias: [0, 1, 2, 3, 4, 5, 6], inicio: hm(new Date(Math.max(sumarMinutos(fin, -120), Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())))), fin: hm(fin),
     titulo: "Trabajo", traslado: 0 }], excepciones: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [],
     actividades: [{ id: 9, nombre: "Caminar", minutos: 30, veces_semana: 7, momento: null }] };
   await sync({ desde: 0, cambios: [], contexto: { ...base, hueco_avisado: aTexto(fin) } });
@@ -537,4 +537,117 @@ test("v3.23: cambiar la categoría de un bloque desde el celular", async () => {
   const r = await api("/api/sync", { metodo: "POST", cuerpo: { desde: 0, cambios: [] } });
   assert.deepEqual(r.datos.acciones.filter((a) => a.tipo === "categoria_bloque").map((a) => a.datos), [{ id: 4, categoria: "clase" }]);
   await api("/api/sync", { metodo: "POST", cuerpo: { desde: 0, cambios: [], acciones_ok: r.datos.acciones.map((a) => a.id) } });
+});
+
+test("v3.25: traslado de ida y vuelta, rutina y descansos desde el celular (validados)", async () => {
+  const pedir = (tipo, datos) => api("/api/acciones", { metodo: "POST", cuerpo: { tipo, datos } });
+  assert.equal((await pedir("traslado_bloque", { id: 4, ida: 45, vuelta: 65 })).estado, 201);
+  assert.equal((await pedir("traslado_bloque", { id: 4, vuelta: null })).estado, 201, "null = la vuelta igual que la ida");
+  assert.equal((await pedir("perfil", { rutina: 45, descanso_trabajo: 20, descanso_clase: 0 })).estado, 201);
+  for (const [tipo, datos] of [["traslado_bloque", { id: 4 }], ["traslado_bloque", { id: 4, ida: 300 }],
+    ["traslado_bloque", { id: 4, vuelta: "70" }], ["traslado_bloque", { id: 0, ida: 10 }], ["perfil", { rutina: -5 }],
+    ["perfil", { descanso_clase: 241 }], ["perfil", { descanso_trabajo: 1.5 }]]) {
+    assert.equal((await pedir(tipo, datos)).estado, 400, JSON.stringify(datos));
+  }
+  const r = await api("/api/sync", { metodo: "POST", cuerpo: { desde: 0, cambios: [] } });
+  assert.deepEqual(r.datos.acciones.filter((a) => a.tipo === "traslado_bloque").map((a) => a.datos),
+    [{ id: 4, ida: 45, vuelta: 65 }, { id: 4, vuelta: null }]);
+  assert.deepEqual(r.datos.acciones.filter((a) => a.tipo === "perfil").at(-1).datos, { rutina: 45, descanso_trabajo: 20, descanso_clase: 0 });
+  await api("/api/sync", { metodo: "POST", cuerpo: { desde: 0, cambios: [], acciones_ok: r.datos.acciones.map((a) => a.id) } });
+});
+
+test("v3.25: a tu hora de despertar llega «Buenos días» al celular, una sola vez", async (t) => {
+  const sync = (cuerpo) => api("/api/sync", { metodo: "POST", cuerpo });
+  const now = ahora();
+  const minuto = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (minuto < 3 || minuto > 23 * 60 + 40) return t.skip("cerca de medianoche el día cambia en medio de la prueba");
+  const dos = (n) => String(n).padStart(2, "0");
+  const hace2 = sumarMinutos(now, -2);
+  const despertar = `${dos(hace2.getUTCHours())}:${dos(hace2.getUTCMinutes())}`;
+  const base = { version: 1, perfil: { despertar, dormir: "23:59", meta_estudio: 0, minutos_para_arrancar: 30,
+    avisar_huecos: false, avisar_despertar: false, nombre: "Miguel" }, horario: [], excepciones: [], actividades: [],
+    hechas: {}, estudio: {}, evitar: {}, sugeridas: [] };
+  await sync({ desde: 0, cambios: [], contexto: base });
+  await suscribir();
+  recibidas = [];
+  await reloj();
+  assert.equal(recibidas.filter((n) => n.datos.tipo === "despertar").length, 0, "apagado desde la laptop");
+  await sync({ desde: 0, cambios: [], contexto: { ...base, perfil: { ...base.perfil, avisar_despertar: true } } });
+  await reloj();
+  const avisos = recibidas.filter((n) => n.datos.tipo === "despertar");
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].datos.titulo, "Buenos días, Miguel");
+  assert.match(avisos[0].datos.cuerpo, new RegExp(`^Son las ${despertar}\\. Levántate, toma agua, aséate y desayuna con calma\\. A las \\d\\d:\\d\\d te cuento`));
+  await reloj();
+  assert.equal(recibidas.filter((n) => n.datos.tipo === "despertar").length, 1, "una vez por día");
+});
+
+test("v3.26: insiste con lo pendiente (+10, +30 con «Mañana»), calla en el trabajo y repasa antes de dormir", async (t) => {
+  const sync = (cuerpo) => api("/api/sync", { metodo: "POST", cuerpo });
+  const now = ahora();
+  const minuto = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (minuto < 40 || minuto > 22 * 60) return t.skip("cerca de medianoche el día cambia en medio de la prueba");
+  const dos = (n) => String(n).padStart(2, "0");
+  const hm = (f) => `${dos(f.getUTCHours())}:${dos(f.getUTCMinutes())}`;
+  const base = { version: 1, perfil: { despertar: "00:00", dormir: "23:59", meta_estudio: 0, minutos_para_arrancar: 0,
+    descanso_trabajo: 0, avisar_huecos: false, avisar_despertar: false, insistir: true, avisar_revision: false },
+    horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [] };
+  const trabajando = { dias: [0, 1, 2, 3, 4, 5, 6], inicio: hm(sumarMinutos(now, -30)), fin: hm(sumarMinutos(now, 30)),
+    titulo: "Trabajo", traslado: 0, categoria: "trabajo" };
+  await sync({ desde: 0, cambios: [], contexto: { ...base, horario: [trabajando] } });
+  await suscribir();
+  // La laptop ya avisó «Pagar la luz» hace 12 minutos (llega por sincronización, ya avisada)
+  const id = crypto.randomUUID();
+  const tarea = (fecha, actualizada) => ({ id, titulo: "Pagar la luz", fecha, repeticion: null, estado: "pendiente",
+    creada: aTexto(now), actualizada, tipo: "tarea" });
+  await sync({ desde: 0, cambios: [tarea(aTexto(sumarMinutos(now, -12)), Date.now())], contexto: { ...base, horario: [trabajando] } });
+  recibidas = [];
+  await reloj();
+  const deLaLuz = () => recibidas.filter((n) => n.datos.tipo === "tarea" && n.datos.id === id);
+  assert.equal(deLaLuz().length, 0, "en el trabajo no se insiste");
+
+  await sync({ desde: 0, cambios: [], contexto: base });          // salió del trabajo
+  await reloj();
+  assert.equal(deLaLuz().length, 1);
+  const n1 = deLaLuz()[0].datos;
+  assert.equal(n1.reaviso, 1);
+  assert.equal(n1.ultimo, false);
+  assert.deepEqual(Object.keys(n1.firmas), ["hecho", "posponer"]);
+  await reloj();
+  assert.equal(deLaLuz().length, 1, "una vez por paso");
+
+  // Pasa la marca de los 30 minutos: el último re-aviso trae «Mañana»
+  await sync({ desde: 0, cambios: [tarea(aTexto(sumarMinutos(now, -31)), Date.now() + 1)], contexto: base });
+  await reloj();
+  assert.equal(deLaLuz().length, 2);
+  const n2 = deLaLuz()[1].datos;
+  assert.equal(n2.ultimo, true);
+  assert.deepEqual(Object.keys(n2.firmas), ["hecho", "manana"]);
+  const boton = (accion, firma) => fetch(BASE + "/api/accion", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, fecha: n2.fecha, accion, firma }) });
+  assert.equal((await boton("manana", n2.firmas.hecho)).status, 403, "la firma de ✓ no sirve para «Mañana»");
+  const r = await (await boton("manana", n2.firmas.manana)).json();
+  const manana = aTexto(sumarMinutos(desdeTexto(n2.fecha), 1440));
+  assert.equal(r.mensaje, `Mañana a las ${manana.slice(11)}: Pagar la luz`);
+  assert.equal((await api("/api/tareas")).datos.tareas.find((x) => x.id === id).fecha, manana);
+
+  // Repaso antes de dormir (una hora antes): con algo vencido, una vez; no si la laptop ya lo mostró
+  const vencida = crypto.randomUUID();
+  await sync({ desde: 0, cambios: [{ ...tarea(aTexto(sumarMinutos(now, -300)), Date.now()), id: vencida, titulo: "Llamar al banco" }],
+               contexto: base });
+  const dormir = hm(sumarMinutos(now, 60 - 6));                    // el repaso tocaba hace 6 min (5 de espera)
+  const repaso = { ...base, perfil: { ...base.perfil, dormir, insistir: false, avisar_revision: true } };
+  await sync({ desde: 0, cambios: [], contexto: { ...repaso, revision_avisada: { dia: aTexto(now).slice(0, 10), claves: ["noche"] } } });
+  recibidas = [];
+  await reloj();
+  assert.equal(recibidas.filter((x) => x.datos.tipo === "revision").length, 0, "la laptop ya lo mostró");
+  await sync({ desde: 0, cambios: [], contexto: repaso });
+  await reloj();
+  const repasos = recibidas.filter((x) => x.datos.tipo === "revision");
+  assert.equal(repasos.length, 1);
+  assert.equal(repasos[0].datos.titulo, "Antes de dormir");
+  assert.match(repasos[0].datos.cuerpo, /vencidas?: .*Llamar al banco/);
+  assert.match(repasos[0].datos.cuerpo, /¿Cierras alguna antes de dormir o la pasamos a mañana\?$/);
+  await reloj();
+  assert.equal(recibidas.filter((x) => x.datos.tipo === "revision").length, 1, "una vez por día");
 });

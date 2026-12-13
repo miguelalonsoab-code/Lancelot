@@ -85,3 +85,17 @@ function mezclar(lista) {
   }
   return lista;
 }
+
+/**
+ * v3.25: la notificación de la mañana: [título, cuerpo]. Igual que aviso_despertar() de nucleo/saludo.py.
+ * despertar: "HH:MM"; rutina: minutos de tu rutina (levantarte, asearte, desayunar).
+ */
+export function avisoDespertar(despertar, rutina, nombre) {
+  const [h, m] = despertar.split(":").map(Number);
+  const dd = (n) => String(n).padStart(2, "0");
+  const titulo = nombre ? `Buenos días, ${nombre}` : "Buenos días";
+  if (rutina <= 0) return [titulo, `Son las ${dd(h)}:${dd(m)}. ¡Arriba! Hoy va a ser un buen día.`];
+  const fin = (h * 60 + m + rutina) % (24 * 60);
+  return [titulo, `Son las ${dd(h)}:${dd(m)}. Levántate, toma agua, aséate y desayuna con calma. ` +
+    `A las ${dd(Math.floor(fin / 60))}:${dd(fin % 60)} te cuento cómo viene tu día.`];
+}

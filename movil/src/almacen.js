@@ -150,6 +150,23 @@ export class Almacen {
   }
 
   /**
+   * v3.26: tareas (no eventos) ya avisadas que siguen pendientes y cuya hora pasó hace menos de 'minutos':
+   * candidatas a volver a avisar. Trae 'reaviso' (cuántas veces ya se insistió, ver comun/insistencia.js).
+   */
+  async porReavisar(ahora, minutos, limite = 10) {
+    const { results } = await this.db.prepare(
+      "SELECT * FROM tareas WHERE estado = 'pendiente' AND borrada = 0 AND avisada = 1 AND COALESCE(tipo, 'tarea') = 'tarea' " +
+      "AND fecha <= ? AND fecha >= ? ORDER BY fecha LIMIT ?")
+      .bind(aTexto(ahora), aTexto(sumarMinutos(ahora, -minutos)), limite).all();
+    return results.map((f) => ({ ...aTarea(f), reaviso: f.reaviso ?? null }));
+  }
+
+  /** Como marcarAvisada: no es una edición (no cambia 'actualizada') y solo si la tarea sigue en esa fecha. */
+  marcarReaviso(id, fecha, registro) {
+    return this.db.prepare("UPDATE tareas SET reaviso = ? WHERE id = ? AND fecha = ?").bind(registro, id, fecha).run();
+  }
+
+  /**
    * Tareas que se repiten y quedaron atrás sin atender (p. ej. "tomar pastilla" de ayer):
    * pasan a su próxima ocurrencia para que el aviso de hoy no se pierda.
    */

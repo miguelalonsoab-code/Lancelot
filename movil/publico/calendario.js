@@ -69,10 +69,11 @@ function vistaSemana(h) {
         if (!lugar) return null;
         const { px, ...estilo } = lugar;
         // v3.24: tareas y eventos también llevan su nombre, si el rectángulo tiene alto para una línea
-        const conNombre = x.tipo === "bloque" || ((x.tipo === "tarea" || x.tipo === "evento") && px >= ALTO_MINIMO_NOMBRE);
+        const conNombre = x.tipo === "bloque" || (["tarea", "evento", "pausa"].includes(x.tipo) && px >= ALTO_MINIMO_NOMBRE);
         // Los bloques llevan su nombre adentro (si el rectángulo es muy bajo, el CSS lo corta); las tareas, solo el título al tocar
         return ubicar(el("i", { class: `sem-${x.tipo}`, "data-liberado": x.liberado, "data-cat": x.categoria,
-          title: `${hhmm(x.inicio)} ${x.titulo}` }, conNombre ? conGuiones(x.titulo) : null), estilo);
+          title: `${hhmm(x.inicio)} ${x.titulo}` }, conNombre ? conGuiones(x.tipo === "pausa" && x.titulo.startsWith("Rutina") ? "Rutina" : x.titulo) : null),
+          estilo);
       });
     const libre = ctx.excepciones.some((e) => e.desde <= isoDia(d) && isoDia(d) <= e.hasta);
     columnas.push(el("button", { class: "sem-col", "data-hoy": isoDia(d) === isoDia(hoy), "data-elegido": isoDia(d) === isoDia(dia),
@@ -94,7 +95,8 @@ function vistaSemana(h) {
     el("div", { class: "sem" }, el("div", { class: "sem-horas", "aria-hidden": "true" }, horas), columnas),
     el("p", { class: "sem-leyenda" },
       ...["trabajo", "clase", "otro"].flatMap((c) => [el("i", { class: "sem-bloque", "data-cat": c }), `${NOMBRE_CATEGORIA[c].toLowerCase()} `]),
-      el("i", { class: "sem-libre" }), "libre ", el("i", { class: "sem-tarea" }), "tareas ", el("i", { class: "sem-evento" }), "eventos"),
+      el("i", { class: "sem-libre" }), "libre ", el("i", { class: "sem-pausa" }), "rutina y descanso ",
+      el("i", { class: "sem-tarea" }), "tareas ", el("i", { class: "sem-evento" }), "eventos"),
   ];
 }
 
@@ -167,7 +169,8 @@ function fila(el, i, h) {
   let titulo = i.titulo, detalle = i.detalle || "";
   if (i.tipo === "libre") titulo = `Libre · ${duracion(i.inicio, i.fin)}`;
   // v3.24: iconos de línea en vez de emoji (reloj = libre, calendario = evento, bombilla = sugerida)
-  const dibujo = i.tipo === "libre" ? "reloj" : i.sugerida ? "bombilla" : i.tipo === "evento" ? "calendario" : null;
+  const dibujo = i.tipo === "libre" ? "reloj" : i.sugerida ? "bombilla" : i.tipo === "evento" ? "calendario"
+    : i.tipo === "pausa" ? (i.titulo.startsWith("Rutina") ? "amanecer" : "taza") : null;      // v3.25: rutina y descanso
   if ((i.tipo === "tarea" || i.tipo === "evento") && i.fin) detalle = `Hasta las ${hhmm(i.fin)}`;
   if (i.tipo === "excepcion" && i.pendiente) detalle += " · se guarda cuando la laptop sincronice";
   // v3.23: el bloque dice su categoría con cuadradito de color + icono + palabra (nunca solo con color)

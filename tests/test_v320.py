@@ -100,7 +100,10 @@ class TestAsistenteV320(unittest.TestCase):
         self.servidor.del_celular("actividad", {"nombre": "Yoga", "minutos": 45, "veces_semana": 2, "momento": None})
         self.servidor.del_celular("actividad", {"nombre": "gimnasio", "minutos": 30, "veces_semana": 1, "momento": None})
         self.servidor.del_celular("quitar_actividad", {"id": gim.id})
-        self.servidor.del_celular("quitar_excepcion", {"desde": "2026-11-01", "hasta": "2026-11-01", "filtro": "traba"})
+        # v3.26: la fecha que guardó (el próximo 1 de noviembre), no una fija: pasado noviembre de 2026 era 2027
+        e = self.a.almacen.excepciones(date(2026, 1, 1))[0]
+        self.servidor.del_celular("quitar_excepcion", {"desde": e.desde.isoformat(), "hasta": e.hasta.isoformat(),
+                                                       "filtro": "traba"})
         self.sincronizar()
         self.assertEqual([a.nombre for a in self.a.perfil.actividades], ["Yoga"])
         self.assertEqual(self.a.almacen.excepciones(date(2026, 1, 1)), [])

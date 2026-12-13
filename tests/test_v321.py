@@ -80,7 +80,7 @@ class TestAsistenteV321(unittest.TestCase):
         dias = p.semana_cal.dias
         self.assertEqual([d for d, _ in dias][0], lunes + timedelta(days=7))
         martes = dict(dias)[lunes + timedelta(days=8)]
-        self.assertEqual({i.tipo for i in martes}, {"bloque", "libre", "evento"})
+        self.assertEqual({i.tipo for i in martes}, {"bloque", "libre", "evento", "pausa"})   # v3.25: rutina y descanso
         self.assertIn("–", p.agenda_titulo.text() + p.rango_semana.text())
         p.semana_siguiente()
         self.assertEqual(p.dia_calendario(), lunes + timedelta(days=15))

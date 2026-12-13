@@ -39,7 +39,9 @@ class TestContexto(unittest.TestCase):
         c = contexto.armar(p, 30, [], [], {7: [date(2026, 10, 21), date(2026, 10, 20)]}, {date(2026, 10, 21): 40},
                            {"leer": {"noche", "manana"}}, ["b-uuid", "a-uuid"])
         self.assertEqual(c["perfil"], {"despertar": "06:00", "dormir": "23:00", "meta_estudio": 100, "avisar_huecos": True,
-                                       "minutos_para_arrancar": 30})
+                                       "minutos_para_arrancar": 30, "descanso_trabajo": 30, "descanso_clase": 15,
+                                       "avisar_despertar": True, "nombre": "",           # v3.25
+                                   "insistir": True, "avisar_revision": True})       # v3.26
         self.assertEqual(c["hechas"], {"7": ["2026-10-20", "2026-10-21"]})
         self.assertEqual(c["evitar"], {"leer": ["manana", "noche"]})
         self.assertEqual(c["sugeridas"], ["a-uuid", "b-uuid"])

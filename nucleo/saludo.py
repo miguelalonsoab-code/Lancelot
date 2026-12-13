@@ -16,7 +16,7 @@ Lógica pura: no sabe de SQLite ni de ventanas, solo arma los textos.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 from nucleo.almacen import Tarea
 from nucleo.hablado import hora_hablada
@@ -40,9 +40,45 @@ def momento_del_dia(hora: int) -> str:
     return "Buenas noches"
 
 
-def debe_saludar(ahora: datetime, ultimo_saludo: str | None, desde_hora: int) -> bool:
-    """Una vez por día, y no antes de 'desde_hora' (si dejaste la laptop prendida de noche)."""
-    return ahora.hour >= desde_hora and ultimo_saludo != ahora.date().isoformat()
+def debe_saludar(ahora: datetime, ultimo_saludo: str | None, desde_hora: int | time) -> bool:
+    """
+    Una vez por día, y no antes de 'desde_hora' (si dejaste la laptop prendida de noche).
+    v3.25: 'desde_hora' puede ser una hora exacta: el final de tu rutina de la mañana.
+    """
+    desde = desde_hora if isinstance(desde_hora, time) else time(desde_hora)
+    return ahora.time() >= desde and ultimo_saludo != ahora.date().isoformat()
+
+
+# --------------------------------------------------------------------------- despertar (v3.25)
+PASOS_RUTINA = ["Levántate y toma un vaso de agua", "Aséate y vístete", "Desayuna con calma"]
+
+
+def aviso_despertar(despertar: str, rutina: int, nombre: str) -> tuple[str, str]:
+    """
+    (título, cuerpo) de la notificación de la mañana: lo mismo que avisoDespertar() del celular
+    (movil/publico/comun/frases.js), que es la que manda el servidor. despertar: 'HH:MM'.
+    """
+    h, m = map(int, despertar.split(":"))
+    titulo = f"Buenos días, {nombre}" if nombre else "Buenos días"
+    if rutina <= 0:
+        return titulo, f"Son las {h:02d}:{m:02d}. ¡Arriba! Hoy va a ser un buen día."
+    fin = (h * 60 + m + rutina) % (24 * 60)
+    return titulo, (f"Son las {h:02d}:{m:02d}. Levántate, toma agua, aséate y desayuna con calma. "
+                    f"A las {fin // 60:02d}:{fin % 60:02d} te cuento cómo viene tu día.")
+
+
+def mensaje_despertar(ahora: datetime, despertar: time, rutina: int, nombre: str) -> Saludo:
+    """La burbuja (con los pasos en lista) y lo que dice en voz alta, a la hora de despertar."""
+    titulo, _ = aviso_despertar(f"{despertar:%H:%M}", rutina, nombre)
+    if rutina <= 0:
+        return Saludo(titulo, f"Son las {ahora:%H:%M}. ¡Arriba! Hoy va a ser un buen día.",
+                      f"{titulo}. Es hora de levantarte.")
+    listo = datetime.combine(ahora.date(), despertar) + timedelta(minutes=rutina)
+    texto = (f"Son las {ahora:%H:%M}. Arranca con calma:\n" + "\n".join(f"• {p}" for p in PASOS_RUTINA)
+             + f"\nA las {listo:%H:%M} te cuento cómo viene tu día.")
+    hablado = (f"{titulo}. Es hora de levantarte. Toma un vaso de agua, aséate y desayuna con calma. "
+               f"{hora_hablada(listo)[0].upper()}{hora_hablada(listo)[1:]} te cuento cómo viene tu día.")
+    return Saludo(titulo, texto, hablado)
 
 
 def armar_saludo(ahora: datetime, pendientes: list[Tarea], racha: int, nombre: str,

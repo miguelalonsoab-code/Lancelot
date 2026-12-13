@@ -2414,6 +2414,50 @@
    }
   },
   {
+   "texto": "para volver del trabajo tardo 1 hora y 5 minutos",
+   "comando": {
+    "accion": "traslado_vuelta",
+    "minutos": null,
+    "texto": "trabajo",
+    "destino": "1 hora y 5 minutos",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "de regreso de la universidad son 50 min",
+   "comando": {
+    "accion": "traslado_vuelta",
+    "minutos": null,
+    "texto": "universidad",
+    "destino": "50 min",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "del trabajo a casa me demoro 70 minutos",
+   "comando": {
+    "accion": "traslado_vuelta",
+    "minutos": null,
+    "texto": "trabajo",
+    "destino": "70 minutos",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "al trabajo tardo 45 minutos",
+   "comando": {
+    "accion": "traslado",
+    "minutos": null,
+    "texto": "trabajo",
+    "destino": "45 minutos",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "del 5 al 10 de enero vacaciones",
+   "comando": null
+  },
+  {
    "texto": "esto es otro tema",
    "comando": null
   },
@@ -4771,7 +4815,1252 @@
    "trabajo": "maletin",
    "clase": "birrete",
    "otro": "etiqueta"
-  }
+  },
+  "pausas": [
+   {
+    "dia": "2026-10-20",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 2,
+      "dias": [
+       1,
+       3
+      ],
+      "inicio": "18:30",
+      "fin": "21:00",
+      "titulo": "Clase de redes",
+      "traslado": 0,
+      "categoria": "clase"
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30,
+     "clase": 15
+    },
+    "resultado": [
+     [
+      "2026-10-20 05:30",
+      "2026-10-20 06:00",
+      "Rutina de la mañana"
+     ],
+     [
+      "2026-10-20 21:00",
+      "2026-10-20 21:15",
+      "Descanso"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-10-21",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 2,
+      "dias": [
+       1,
+       3
+      ],
+      "inicio": "18:30",
+      "fin": "21:00",
+      "titulo": "Clase de redes",
+      "traslado": 0,
+      "categoria": "clase"
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30,
+     "clase": 15
+    },
+    "resultado": [
+     [
+      "2026-10-21 05:30",
+      "2026-10-21 06:00",
+      "Rutina de la mañana"
+     ],
+     [
+      "2026-10-21 18:35",
+      "2026-10-21 19:05",
+      "Descanso"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-10-22",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45
+     },
+     {
+      "id": 2,
+      "dias": [
+       1,
+       3
+      ],
+      "inicio": "18:30",
+      "fin": "21:00",
+      "titulo": "Clase de redes",
+      "traslado": 0,
+      "categoria": "clase"
+     }
+    ],
+    "excepciones": [],
+    "despertar": "06:00",
+    "rutina": 45,
+    "descansos": {
+     "trabajo": 45,
+     "clase": 15
+    },
+    "resultado": [
+     [
+      "2026-10-22 06:00",
+      "2026-10-22 06:45",
+      "Rutina de la mañana"
+     ],
+     [
+      "2026-10-22 18:15",
+      "2026-10-22 18:30",
+      "Descanso"
+     ],
+     [
+      "2026-10-22 21:00",
+      "2026-10-22 21:15",
+      "Descanso"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-10-24",
+    "bloques": [
+     {
+      "id": 3,
+      "dias": [
+       5
+      ],
+      "inicio": "08:00",
+      "fin": "12:00",
+      "titulo": "Inglés",
+      "traslado": 15,
+      "categoria": "otro"
+     },
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45
+     }
+    ],
+    "excepciones": [],
+    "despertar": "07:00",
+    "rutina": 0,
+    "descansos": {
+     "trabajo": 30,
+     "clase": 15
+    },
+    "resultado": []
+   },
+   {
+    "dia": "2026-10-23",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 4,
+      "dias": [
+       4
+      ],
+      "inicio": "22:00",
+      "fin": "23:59",
+      "titulo": "Turno noche",
+      "traslado": 0
+     }
+    ],
+    "excepciones": [],
+    "despertar": "06:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30,
+     "otro": 10
+    },
+    "resultado": [
+     [
+      "2026-10-23 06:00",
+      "2026-10-23 06:30",
+      "Rutina de la mañana"
+     ],
+     [
+      "2026-10-23 18:35",
+      "2026-10-23 19:05",
+      "Descanso"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-11-02",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-11-02",
+      "hasta": "2026-11-02",
+      "filtro": "traba",
+      "titulo": "No trabajo"
+     }
+    ],
+    "despertar": "05:30",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": [
+     [
+      "2026-11-02 05:30",
+      "2026-11-02 06:00",
+      "Rutina de la mañana"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-10-21",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "rutina": 30,
+    "descansos": {},
+    "resultado": [
+     [
+      "2026-10-21 05:30",
+      "2026-10-21 06:00",
+      "Rutina de la mañana"
+     ]
+    ]
+   }
+  ],
+  "huecos_v325": [
+   {
+    "dia": "2026-10-21",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 2,
+      "dias": [
+       1,
+       3
+      ],
+      "inicio": "18:30",
+      "fin": "21:00",
+      "titulo": "Clase de redes",
+      "traslado": 0,
+      "categoria": "clase"
+     }
+    ],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "ahora": null,
+    "minimo": 30,
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30,
+     "clase": 15
+    },
+    "resultado": [
+     [
+      "2026-10-21 06:00",
+      "2026-10-21 07:45"
+     ],
+     [
+      "2026-10-21 19:05",
+      "2026-10-21 23:00"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-10-22",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 2,
+      "dias": [
+       1,
+       3
+      ],
+      "inicio": "18:30",
+      "fin": "21:00",
+      "titulo": "Clase de redes",
+      "traslado": 0,
+      "categoria": "clase"
+     }
+    ],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "ahora": "2026-10-22 18:40",
+    "minimo": 30,
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30,
+     "clase": 15
+    },
+    "resultado": [
+     [
+      "2026-10-22 21:15",
+      "2026-10-22 23:00"
+     ]
+    ]
+   }
+  ],
+  "despertar": [
+   {
+    "despertar": "05:30",
+    "rutina": 30,
+    "nombre": "Miguel",
+    "resultado": [
+     "Buenos días, Miguel",
+     "Son las 05:30. Levántate, toma agua, aséate y desayuna con calma. A las 06:00 te cuento cómo viene tu día."
+    ]
+   },
+   {
+    "despertar": "06:00",
+    "rutina": 0,
+    "nombre": "Miguel",
+    "resultado": [
+     "Buenos días, Miguel",
+     "Son las 06:00. ¡Arriba! Hoy va a ser un buen día."
+    ]
+   },
+   {
+    "despertar": "23:50",
+    "rutina": 30,
+    "nombre": "Ana",
+    "resultado": [
+     "Buenos días, Ana",
+     "Son las 23:50. Levántate, toma agua, aséate y desayuna con calma. A las 00:20 te cuento cómo viene tu día."
+    ]
+   },
+   {
+    "despertar": "07:15",
+    "rutina": 45,
+    "nombre": "",
+    "resultado": [
+     "Buenos días",
+     "Son las 07:15. Levántate, toma agua, aséate y desayuna con calma. A las 08:00 te cuento cómo viene tu día."
+    ]
+   }
+  ],
+  "textos_bloque": [
+   {
+    "bloque": {
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "inicio": "08:30",
+     "fin": "17:30",
+     "titulo": "Trabajo en Sanna",
+     "traslado": 45
+    },
+    "texto": "lun a vie 08:30–17:30 · Trabajo en Sanna · traslado 45 min"
+   },
+   {
+    "bloque": {
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "inicio": "08:30",
+     "fin": "17:30",
+     "titulo": "Trabajo en Sanna",
+     "traslado": 45,
+     "id": 1,
+     "categoria": "trabajo",
+     "traslado_vuelta": 65
+    },
+    "texto": "lun a vie 08:30–17:30 · Trabajo en Sanna · ida 45 min, vuelta 1 h 5 min"
+   },
+   {
+    "bloque": {
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "inicio": "08:30",
+     "fin": "17:30",
+     "titulo": "Trabajo en Sanna",
+     "traslado": 0,
+     "id": 1,
+     "categoria": "trabajo",
+     "traslado_vuelta": 20
+    },
+    "texto": "lun a vie 08:30–17:30 · Trabajo en Sanna · ida 0 min, vuelta 20 min"
+   },
+   {
+    "bloque": {
+     "id": 2,
+     "dias": [
+      1,
+      3
+     ],
+     "inicio": "18:30",
+     "fin": "21:00",
+     "titulo": "Clase de redes",
+     "traslado": 0,
+     "categoria": "clase"
+    },
+    "texto": "mar y jue 18:30–21:00 · Clase de redes"
+   },
+   {
+    "bloque": {
+     "id": 2,
+     "dias": [
+      1,
+      3
+     ],
+     "inicio": "18:30",
+     "fin": "21:00",
+     "titulo": "Clase de redes",
+     "traslado": 0,
+     "categoria": "clase",
+     "traslado_vuelta": 0
+    },
+    "texto": "mar y jue 18:30–21:00 · Clase de redes"
+   }
+  ],
+  "reavisos": [
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": null,
+    "ahora": "2026-12-07 08:05",
+    "resultado": null
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": null,
+    "ahora": "2026-12-07 08:10",
+    "resultado": 1
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": "2026-12-07 08:00#1",
+    "ahora": "2026-12-07 08:25",
+    "resultado": null
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": "2026-12-07 08:00#1",
+    "ahora": "2026-12-07 08:30",
+    "resultado": 2
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": null,
+    "ahora": "2026-12-07 08:45",
+    "resultado": 2
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": "2026-12-07 08:00#2",
+    "ahora": "2026-12-07 09:00",
+    "resultado": null
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": "2026-12-06 08:00#2",
+    "ahora": "2026-12-07 08:12",
+    "resultado": 1
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": null,
+    "ahora": "2026-12-07 11:01",
+    "resultado": null
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": null,
+    "ahora": "2026-12-07 07:59",
+    "resultado": null
+   },
+   {
+    "fecha": "2026-12-07 08:00",
+    "registro": "basura",
+    "ahora": "2026-12-07 08:11",
+    "resultado": 1
+   }
+  ],
+  "tranquilo": [
+   {
+    "ahora": "2026-12-07 09:00",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": "bloque"
+   },
+   {
+    "ahora": "2026-12-07 08:00",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": null
+   },
+   {
+    "ahora": "2026-12-07 05:45",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": "pausa"
+   },
+   {
+    "ahora": "2026-12-07 18:50",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": "pausa"
+   },
+   {
+    "ahora": "2026-12-07 19:10",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": null
+   },
+   {
+    "ahora": "2026-12-07 23:30",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": "noche"
+   },
+   {
+    "ahora": "2026-12-08 00:30",
+    "bloques": [],
+    "excepciones": [],
+    "despertar": "07:00",
+    "dormir": "01:00",
+    "rutina": 0,
+    "descansos": {},
+    "resultado": null
+   },
+   {
+    "ahora": "2026-12-08 01:30",
+    "bloques": [],
+    "excepciones": [],
+    "despertar": "07:00",
+    "dormir": "01:00",
+    "rutina": 0,
+    "descansos": {},
+    "resultado": "noche"
+   },
+   {
+    "ahora": "2026-12-07 09:00",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-12-07",
+      "hasta": "2026-12-07",
+      "filtro": "traba",
+      "titulo": "No trabajo"
+     }
+    ],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descansos": {
+     "trabajo": 30
+    },
+    "resultado": null
+   }
+  ],
+  "momentos_revision": [
+   {
+    "dia": "2026-12-07",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 2,
+      "dias": [
+       1,
+       3
+      ],
+      "inicio": "18:30",
+      "fin": "21:00",
+      "titulo": "Clase de redes",
+      "traslado": 0,
+      "categoria": "clase"
+     }
+    ],
+    "excepciones": [],
+    "despertar": "05:30",
+    "dormir": "23:00",
+    "rutina": 30,
+    "descanso_trabajo": 30,
+    "resultado": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-12-07",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45
+     }
+    ],
+    "excepciones": [],
+    "despertar": "06:00",
+    "dormir": "22:30",
+    "rutina": 0,
+    "descanso_trabajo": 0,
+    "resultado": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 18:15"
+     ],
+     [
+      "noche",
+      "2026-12-07 21:30"
+     ]
+    ]
+   },
+   {
+    "dia": "2026-12-12",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:30",
+      "fin": "17:30",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 45,
+      "id": 1,
+      "categoria": "trabajo",
+      "traslado_vuelta": 65
+     },
+     {
+      "id": 3,
+      "dias": [
+       5
+      ],
+      "inicio": "08:00",
+      "fin": "12:00",
+      "titulo": "Inglés",
+      "traslado": 15,
+      "categoria": "otro"
+     }
+    ],
+    "excepciones": [],
+    "despertar": "07:00",
+    "dormir": "00:30",
+    "rutina": 15,
+    "descanso_trabajo": 30,
+    "resultado": [
+     [
+      "manana",
+      "2026-12-12 07:15"
+     ],
+     [
+      "noche",
+      "2026-12-12 23:30"
+     ]
+    ]
+   }
+  ],
+  "revision_pendiente": [
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [],
+    "ahora": "2026-12-07 06:00",
+    "tranquilo": null,
+    "resultado": "manana"
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [
+     "manana"
+    ],
+    "ahora": "2026-12-07 06:30",
+    "tranquilo": null,
+    "resultado": null
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [
+     "manana"
+    ],
+    "ahora": "2026-12-07 19:05",
+    "tranquilo": null,
+    "resultado": "tarde"
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [
+     "manana"
+    ],
+    "ahora": "2026-12-07 19:05",
+    "tranquilo": "bloque",
+    "resultado": null
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [
+     "manana",
+     "tarde"
+    ],
+    "ahora": "2026-12-07 22:10",
+    "tranquilo": null,
+    "resultado": "noche"
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [
+     "manana"
+    ],
+    "ahora": "2026-12-07 21:10",
+    "tranquilo": null,
+    "resultado": null
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-07 06:00"
+     ],
+     [
+      "tarde",
+      "2026-12-07 19:05"
+     ],
+     [
+      "noche",
+      "2026-12-07 22:00"
+     ]
+    ],
+    "hechas": [],
+    "ahora": "2026-12-07 06:10",
+    "tranquilo": "pausa",
+    "resultado": "manana"
+   },
+   {
+    "momentos": [
+     [
+      "manana",
+      "2026-12-12 07:15"
+     ],
+     [
+      "noche",
+      "2026-12-12 23:30"
+     ]
+    ],
+    "hechas": [
+     "manana"
+    ],
+    "ahora": "2026-12-12 23:31",
+    "tranquilo": null,
+    "resultado": "noche"
+   }
+  ],
+  "resumenes": [
+   {
+    "tareas": [
+     {
+      "titulo": "Pagar la luz",
+      "fecha": "2026-12-06 20:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Llamar al banco",
+      "fecha": "2026-12-07 19:00",
+      "tipo": "tarea"
+     }
+    ],
+    "ahora": "2026-12-07 18:50",
+    "momento": "tarde",
+    "resultado": [
+     "Repaso de la tarde",
+     "1 vencida: Pagar la luz · 1 para hoy: Llamar al banco (19:00). ¿Cuál sacas ahora?"
+    ]
+   },
+   {
+    "tareas": [],
+    "ahora": "2026-12-07 22:00",
+    "momento": "noche",
+    "resultado": null
+   },
+   {
+    "tareas": [
+     {
+      "titulo": "Cumpleaños de Ana",
+      "fecha": "2026-12-07 08:00",
+      "tipo": "evento"
+     },
+     {
+      "titulo": "Comprar pan",
+      "fecha": "2026-12-08 07:00",
+      "tipo": "tarea"
+     }
+    ],
+    "ahora": "2026-12-07 22:00",
+    "momento": "noche",
+    "resultado": null
+   },
+   {
+    "tareas": [
+     {
+      "titulo": "Tarea 1",
+      "fecha": "2026-12-01 10:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Tarea 2",
+      "fecha": "2026-12-02 10:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Tarea 3",
+      "fecha": "2026-12-03 10:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Tarea 4",
+      "fecha": "2026-12-04 10:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Tarea 5",
+      "fecha": "2026-12-05 10:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Tarea 6",
+      "fecha": "2026-12-06 10:00",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Estudiar",
+      "fecha": "2026-12-07 06:30",
+      "tipo": "tarea"
+     },
+     {
+      "titulo": "Reunión",
+      "fecha": "2026-12-07 09:00",
+      "tipo": "evento"
+     }
+    ],
+    "ahora": "2026-12-07 06:00",
+    "momento": "manana",
+    "resultado": [
+     "Tu día",
+     "6 vencidas: Tarea 1, Tarea 2, Tarea 3 y 3 más · 2 para hoy: Estudiar (06:30), Reunión (09:00). ¿Con cuál empiezas?"
+    ]
+   }
+  ]
  },
  "silabas": {
   "palabras": [

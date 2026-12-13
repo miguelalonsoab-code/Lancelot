@@ -54,7 +54,7 @@ from PySide6.QtGui import QAction, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from config import (ATAJO_HABLAR, CARPETA_RESPALDOS, COLORES, HORA_DESPERTAR, HORA_DORMIR,
-                    HORA_SALUDO, META_ESTUDIO_DIARIO, NOMBRE_ASISTENTE, NOMBRE_USUARIO, NOMBRES_MODO,
+                    META_ESTUDIO_DIARIO, NOMBRE_ASISTENTE, NOMBRE_USUARIO, NOMBRES_MODO,
                     RESPALDOS_A_CONSERVAR, RUTA_BD, SALUDO_ACTIVO, SALUDO_HABLADO, SEGUNDOS_ENTRE_REVISIONES,
                     SEGUNDOS_MENSAJE, SEGUNDOS_SALUDO, VERSION, EMPAQUETADO, REPO_ACTUALIZACIONES,
                     HORAS_ENTRE_BUSQUEDAS, BUSCAR_ACTUALIZACIONES_EN_DESARROLLO, NOMBRE_ARCHIVO_NUBE,
@@ -62,7 +62,8 @@ from config import (ATAJO_HABLAR, CARPETA_RESPALDOS, COLORES, HORA_DESPERTAR, HO
                     SEGUNDOS_ENTRE_FRASES, SEGUNDOS_FRASE, NOMBRE_ARCHIVO_FRASES, HABLAR_RECORDATORIOS,
                     FRASES_HABLADAS, HORA_AVISO_PREVIO, SUGERENCIAS_AL_QUEDAR_LIBRE, MINUTOS_PARA_SUGERIR,
                     MINUTOS_PARA_ARRANCAR, RECHAZOS_PARA_APRENDER, DIAS_QUE_RECUERDA_RECHAZOS,
-                    MINUTOS_MAS_TARDE, SUGERENCIAS_EN_CELULAR)
+                    MINUTOS_MAS_TARDE, SUGERENCIAS_EN_CELULAR, DESCANSO_TRABAJO, DESCANSO_CLASE, AVISO_DESPERTAR,
+                    AVISO_DESPERTAR_EN_CELULAR, INSISTIR, REPASO_PENDIENTES)
 from interfaz.actualizador import Actualizador
 from interfaz.asistente_voz import ControladorVoz, NotificadorVoz
 from interfaz.avisos import GestorAvisos, NotificadorCara
@@ -81,7 +82,7 @@ from nucleo.estadisticas import ResumenSemana, describir_semana, resumen_semana
 from nucleo.frases import (REFLEXIONES, BolsaFrases, crear_archivo_frases, guardar_frase_usuario,
                            leer_frases_usuario)
 from nucleo.hablado import hora_hablada
-from nucleo.horario import (NOMBRE_CATEGORIA, Bloque, Excepcion, buscar_por_nombre, choque, heredar_categoria, coincide, describir_libre, duracion_minutos, hablar_duracion,
+from nucleo.horario import (NOMBRE_CATEGORIA, describir_traslado, pausas, Bloque, Excepcion, buscar_por_nombre, choque, heredar_categoria, coincide, describir_libre, duracion_minutos, hablar_duracion,
                             huecos, interpretar_bloque, interpretar_excepcion, leer_duracion, minutos, raiz,
                             total_libre)
 from nucleo.perfil import Actividad, Perfil, describir_perfil, interpretar_actividad, leer_hora
@@ -91,8 +92,10 @@ from nucleo.recomendador import (NOMBRE_MOMENTO, Plan, Sugerencia, clave, descri
                                  recomendar)
 from nucleo.interprete import describir_faltan, describir_fecha, normalizar, usar_vocabulario
 from nucleo.planificador import a_manana, estado_del_dia
+from nucleo.insistencia import (LIMITE_REAVISO, es_ultimo_reaviso, momento_tranquilo, momentos_revision,
+                                reaviso_pendiente, registro_reaviso, resumen_pendientes, revision_pendiente)
 from nucleo.respaldo import hacer_respaldo
-from nucleo.saludo import armar_saludo, debe_saludar
+from nucleo.saludo import armar_saludo, debe_saludar, mensaje_despertar
 from nucleo.version import Actualizacion, resumen_notas
 from sensores.inactividad import segundos_inactivo
 
@@ -120,7 +123,8 @@ class Asistente(QObject):
         # Tu perfil (lo que nunca dijiste toma los valores de config.py). Se guarda en memoria porque
         # actualizar_estado() lo consulta cada segundo durante el modo estudio.
         self._perfil_defecto = Perfil(hora(HORA_DESPERTAR), hora(min(HORA_DORMIR, 23), 59 if HORA_DORMIR >= 24 else 0),
-                                      META_ESTUDIO_DIARIO)
+                                      META_ESTUDIO_DIARIO, rutina=MINUTOS_PARA_ARRANCAR,
+                                      descanso_trabajo=DESCANSO_TRABAJO, descanso_clase=DESCANSO_CLASE)
         self.perfil = self.almacen.perfil(self._perfil_defecto)
         self.almacen.limpiar_excepciones(date.today())
         self.silencio = self.almacen.leer_ajuste("silencio") == "1"
@@ -192,6 +196,10 @@ class Asistente(QObject):
         self.panel.calendario_agendar_pedido.connect(self._agendar_dia)
         self.panel.verificar_choque = self.texto_choque
         self.panel.perfil_guardar_pedido.connect(self.guardar_perfil)
+        self.panel.perfil_completo_pedido.connect(lambda d: self.guardar_perfil(
+            d["despertar"], d["dormir"], d["meta"], d["rutina"], d["descanso_trabajo"], d["descanso_clase"]))   # v3.25
+        self.panel.bloque_traslado_pedido.connect(
+            lambda i, ida, vuelta: self.cambiar_traslado_bloque(i, ida, vuelta))                        # v3.25
         self.panel.actividad_agregar_pedido.connect(lambda texto: self.agregar_actividad(texto))
         self.panel.actividad_borrar_pedido.connect(self.borrar_actividad)
         self.panel.actividad_hecha_pedido.connect(self.alternar_actividad_hoy)
@@ -249,12 +257,34 @@ class Asistente(QObject):
     def _al_arrancar(self):
         if getattr(self, "_cerrado", False):               # se cerró antes de terminar de arrancar
             return
+        self.despertar()                                   # v3.25: si prendiste la laptop durante tu rutina
         self.saludar()                                     # primero el saludo del día (si toca)
         self.revisar()                                     # luego los avisos atrasados
 
     def _cada_minuto(self):
         self.refrescar()
+        self.despertar()                                   # v3.25: a tu hora de despertar, la rutina
         self.saludar()                                     # por si la laptop quedó prendida de un día a otro
+
+    def despertar(self, ahora: datetime | None = None) -> bool:
+        """
+        v3.25: a tu hora de despertar (si la laptop está prendida) la cara te ayuda a arrancar: levántate, toma
+        agua, aséate, desayuna; y te dice a qué hora te cuenta cómo viene tu día (el saludo, al terminar la rutina).
+        Una vez por día, solo durante la rutina (si prendes la laptop más tarde, no tiene sentido).
+        """
+        ahora = ahora or datetime.now()
+        inicio = datetime.combine(ahora.date(), self.perfil.despertar)
+        if (not AVISO_DESPERTAR or self.almacen.leer_ajuste("ultimo_despertar") == ahora.date().isoformat()
+                or not inicio <= ahora < inicio + timedelta(minutes=max(self.perfil.rutina, 10))):
+            return False
+        self.almacen.guardar_ajuste("ultimo_despertar", ahora.date().isoformat())
+        m = mensaje_despertar(ahora, self.perfil.despertar, self.perfil.rutina, NOMBRE_USUARIO)
+        self.avisos.mostrar_mensaje(m.titulo, m.texto, [], COLORES["feliz"], max(SEGUNDOS_SALUDO, 60), False)
+        if not self.silencio:
+            self.voz.decir(m.hablado)
+        self.cara.celebrar()
+        log.info("aviso de despertar")
+        return True
 
     # ================================================================ tareas
     def revisar(self):
@@ -270,6 +300,9 @@ class Asistente(QObject):
         vencidas = self.almacen.por_avisar(ahora)
         for tarea in vencidas:
             self.almacen.marcar_avisada(tarea.id)
+            pasados = reaviso_pendiente(tarea.fecha, None, ahora)     # v3.26: aviso tardío (prendiste la laptop
+            if pasados:                                               # a las 9 por algo de las 8): sin re-aviso pegado
+                self.almacen.marcar_reaviso(tarea.id, registro_reaviso(tarea.fecha, pasados))
             for canal in self.notificadores:
                 if canal.ruidoso and self.silencio:
                     continue
@@ -277,6 +310,8 @@ class Asistente(QObject):
                     canal.notificar(tarea)
                 except Exception:                    # un canal caído no tumba a los demás
                     log.exception("el canal %s falló al avisar", type(canal).__name__)
+        self._reavisar(ahora)                        # v3.26: insistir con lo que sigue pendiente
+        self._repasar_pendientes(ahora)
         self._avisar_eventos_proximos(ahora)
         self._sugerir_al_quedar_libre(ahora)
         contadas, descartadas = self.almacen.repasar_sugeridas(ahora.date())
@@ -287,6 +322,98 @@ class Asistente(QObject):
             self._cambio_local()                     # que el celular también las borre
         if vencidas or cerrados or contadas or descartadas:
             self.refrescar()
+
+    # ------------------------------------------------------------ insistencia (v3.26)
+    def momento_tranquilo(self, ahora: datetime) -> str | None:
+        """'noche' | 'bloque' | 'pausa' | 'estudio' si ahora conviene no insistir; None si se puede."""
+        if self.estudio.activo:
+            return "estudio"
+        dia = ahora.date()
+        return momento_tranquilo(ahora, self.almacen.horario(), self.almacen.excepciones(dia), self.pausas(dia),
+                                 self.perfil.despertar, self.perfil.dormir)
+
+    def _reavisar(self, ahora: datetime):
+        """
+        Una tarea avisada que sigue sin respuesta vuelve a sonar a los +10 y +30 min: la burbuja vuelve al frente
+        con «Sigue pendiente» (y en el último, «Mañana» en vez de «+1 h»), notificación de Windows y voz.
+        Espera si estás de noche, en el trabajo, en clase, en la rutina, en el descanso o estudiando.
+        """
+        if not INSISTIR:
+            return
+        candidatas = self.almacen.por_reavisar(ahora, LIMITE_REAVISO)
+        if not candidatas or self.momento_tranquilo(ahora):
+            return
+        for t, registro in candidatas:
+            n = reaviso_pendiente(t.fecha, registro, ahora)
+            if n is None:
+                continue
+            self.almacen.marcar_reaviso(t.id, registro_reaviso(t.fecha, n))
+            self.avisos.encolar(t.id, n)
+            if self.silencio:
+                continue
+            ultimo = es_ultimo_reaviso(n)
+            cabecera = "Última vez que te insisto" if ultimo else "Sigue pendiente"
+            self.notificador_windows.mensaje(cabecera, f"{t.titulo} · era a las {t.fecha:%H:%M}")
+            if HABLAR_RECORDATORIOS:
+                quien = f"{NOMBRE_USUARIO}, " if NOMBRE_USUARIO else ""
+                self.voz.decir(f"{quien}todavía no marcas: {t.titulo}. ¿La haces ahora o la pasamos a mañana?"
+                               if ultimo else f"{quien}sigue pendiente: {t.titulo}.")
+            log.info("re-aviso %d de la tarea %s", n, t.id)
+
+    def _revisiones_de_hoy(self, hoy: date) -> set[str]:
+        r = self.almacen.leer_ajuste("revision_avisada")
+        try:
+            r = json.loads(r) if r else None
+        except ValueError:
+            r = None
+        return set(r["claves"]) if isinstance(r, dict) and r.get("dia") == hoy.isoformat() else set()
+
+    def _marcar_revision(self, hoy: date, clave: str):
+        """Guarda qué repasos ya salieron hoy y los sube: el celular no los repite."""
+        claves = sorted(self._revisiones_de_hoy(hoy) | {clave})
+        self.almacen.guardar_ajuste("revision_avisada", json.dumps({"dia": hoy.isoformat(), "claves": claves}))
+        self._cambio_local()
+
+    def _repasar_pendientes(self, ahora: datetime):
+        """
+        Repaso de pendientes al terminar el descanso del trabajo y una hora antes de dormir. El de la mañana es
+        el saludo del día (ya cuenta las vencidas). Solo si hay algo pendiente; si estás ocupado, espera hasta 2 h.
+        """
+        if not REPASO_PENDIENTES or self.avisos.cola or self.voz.dialogo or self.voz.escuchando_orden:
+            return
+        hoy = ahora.date()
+        momentos = momentos_revision(hoy, self.almacen.horario(), self.almacen.excepciones(hoy), self.perfil.despertar,
+                                     self.perfil.dormir, self.perfil.rutina, self.perfil.descanso_trabajo)
+        hechas = self._revisiones_de_hoy(hoy) | {"manana"}
+        clave = revision_pendiente(momentos, hechas, ahora, self.momento_tranquilo(ahora))
+        if not clave:
+            return
+        self._marcar_revision(hoy, clave)
+        resumen = resumen_pendientes(self.almacen.pendientes(), ahora, clave)
+        if not resumen:
+            return                                   # nada pendiente: nada de ruido
+        titulo, texto = resumen
+        hablado = f"{titulo}. {texto}"
+        texto = texto.replace(" · ", "\n").replace(". ¿", ".\n¿")      # en la burbuja, una idea por línea
+        botones = [("Ver pendientes", "ver_pendientes")]
+        if clave == "noche" and self.almacen.vencidas(ahora):
+            botones.append(("Vencidas a mañana", "vencidas_a_manana"))
+        botones.append(("Cerrar", "cerrar"))
+        self.avisos.mostrar_mensaje(titulo, texto, botones, COLORES["alerta"], 0, False)
+        if not self.silencio:
+            self.notificador_windows.mensaje(titulo, texto)
+            if HABLAR_RECORDATORIOS:
+                self.voz.decir(hablado)
+        log.info("repaso de pendientes: %s", clave)
+
+    def pasar_a_manana(self, tarea_id: int):
+        """El botón «Mañana» del último re-aviso: misma hora, mañana."""
+        t = self.almacen.obtener(tarea_id)
+        if not t:
+            return
+        nueva = a_manana(t.fecha, datetime.now())
+        self.reprogramar(tarea_id, nueva)
+        self._responder("Para mañana", f"{t.titulo} · mañana a las {nueva:%H:%M}", None, False, 6)
 
     def _avisar_eventos_proximos(self, ahora: datetime):
         """
@@ -397,12 +524,13 @@ class Asistente(QObject):
         """Lo que el celular necesita para calcular horas libres y sugerencias igual que aquí."""
         hoy = date.today()
         return contexto.armar(
-            self.perfil, MINUTOS_PARA_ARRANCAR, self.almacen.horario(), self.almacen.excepciones(hoy),
+            self.perfil, self.perfil.rutina, self.almacen.horario(), self.almacen.excepciones(hoy),
             self.almacen.actividades_hechas(hoy - timedelta(days=13), hoy),
             {d: m for d, (_, m) in self.almacen.estudio_por_dia(hoy - timedelta(days=6), hoy).items()},
             self.almacen.momentos_a_evitar(hoy - timedelta(days=DIAS_QUE_RECUERDA_RECHAZOS), RECHAZOS_PARA_APRENDER),
             self.almacen.uuids_sugeridas(), self.almacen.leer_ajuste("ultima_sugerencia") or None,
-            SUGERENCIAS_EN_CELULAR)
+            SUGERENCIAS_EN_CELULAR, AVISO_DESPERTAR_EN_CELULAR, NOMBRE_USUARIO, INSISTIR, REPASO_PENDIENTES,
+            {"dia": hoy.isoformat(), "claves": sorted(self._revisiones_de_hoy(hoy))})
 
     def _extra_para_subir(self) -> dict | None:
         """El contexto (solo si cambió desde la última subida) y qué acciones del celular ya se aplicaron."""
@@ -478,10 +606,19 @@ class Asistente(QObject):
                 elif tipo == "perfil":
                     self.almacen.guardar_perfil(hora.fromisoformat(d["despertar"]) if "despertar" in d else None,
                                                 hora.fromisoformat(d["dormir"]) if "dormir" in d else None,
-                                                d.get("meta_estudio"))
+                                                d.get("meta_estudio"), d.get("rutina"), d.get("descanso_trabajo"),
+                                                d.get("descanso_clase"))
                     self._recargar_perfil()
-                    avisos.append(f"Perfil: despiertas {self.perfil.despertar:%H:%M}, duermes {self.perfil.dormir:%H:%M}, "
-                                  f"meta {duracion_minutos(self.perfil.meta_estudio)}")
+                    avisos.append("Perfil: " + self._describir_perfil_corto())
+                elif tipo == "traslado_bloque":        # v3.25: ida y vuelta cambiadas desde el celular
+                    bloque = next((x for x in self.almacen.horario() if x.id == d["id"]), None)
+                    if bloque:
+                        if d.get("ida") is not None:
+                            self.almacen.cambiar_traslado(bloque.id, d["ida"])
+                        if "vuelta" in d:
+                            self.almacen.cambiar_traslado_vuelta(bloque.id, d["vuelta"])
+                        nuevo = next(x for x in self.almacen.horario() if x.id == bloque.id)
+                        avisos.append(f"Traslado: {nuevo.titulo}{describir_traslado(nuevo.traslado, nuevo.vuelta)}")
                 elif tipo == "sugerida":
                     local = self.almacen.id_por_uuid(d["tarea"])
                     if local is None:
@@ -543,14 +680,16 @@ class Asistente(QObject):
     def saludar(self, forzado: bool = False) -> bool:
         """
         El saludo del día. Sin 'forzado', solo una vez por día y cuando:
-          - ya es más tarde que HORA_SALUDO,
+          - ya terminó tu rutina de la mañana (v3.25; antes, HORA_SALUDO de config.py),
           - estás frente a la laptop (tocaste teclado o mouse hace poco),
           - no hay un aviso de tarea ni una conversación en curso.
         Si algo de eso falla, se vuelve a intentar al minuto siguiente.
         """
         ahora = datetime.now()
         if not forzado:
-            if not SALUDO_ACTIVO or not debe_saludar(ahora, self.almacen.leer_ajuste("ultimo_saludo"), HORA_SALUDO):
+            # v3.25: el saludo con tu día llega al TERMINAR tu rutina de la mañana (antes: a HORA_SALUDO de config.py)
+            desde = (datetime.combine(ahora.date(), self.perfil.despertar) + timedelta(minutes=self.perfil.rutina)).time()
+            if not SALUDO_ACTIVO or not debe_saludar(ahora, self.almacen.leer_ajuste("ultimo_saludo"), desde):
                 return False
             if (self.avisos.cola or self.voz.dialogo or self.voz.escuchando_orden
                     or segundos_inactivo() > SEGUNDOS_PARA_ESTAR_PRESENTE):
@@ -563,6 +702,14 @@ class Asistente(QObject):
                          libres=self.horas_libres(ahora.date(), ahora) if bloques else None,
                          sugerencia=plan.sugerencias[0] if plan else None)
         self.almacen.guardar_ajuste("ultimo_saludo", ahora.date().isoformat())
+        if not forzado:                          # v3.26: el saludo es el repaso de la mañana (el celular no lo repite)
+            self._marcar_revision(ahora.date(), "manana")
+        if plan and plan.sugerencias:            # v3.25: el saludo ya trae la sugerencia: el aviso de hueco no la repite
+            actual = next((a for a, b in huecos(ahora.date(), bloques, self.perfil.despertar, self.perfil.dormir, None,
+                                                excepciones=self.almacen.excepciones(ahora.date()),
+                                                extras=self._ocupaciones(ahora.date())) if a <= ahora < b), None)
+            if actual is not None:
+                self.almacen.guardar_ajuste("ultima_sugerencia", f"{actual:%Y-%m-%d %H:%M}")
         self._avisos_en_pausa_hasta = ahora + timedelta(seconds=SEGUNDOS_SALUDO)
         self.avisos.mostrar_mensaje(s.titulo, s.texto, [], COLORES["feliz"], SEGUNDOS_SALUDO, False)
         if SALUDO_HABLADO:
@@ -581,12 +728,23 @@ class Asistente(QObject):
         self.perfil = self.almacen.perfil(self._perfil_defecto)
         self.refrescar()
 
-    def guardar_perfil(self, despertar: hora | None = None, dormir: hora | None = None, meta: int | None = None):
-        self.almacen.guardar_perfil(despertar, dormir, meta)
+    def guardar_perfil(self, despertar: hora | None = None, dormir: hora | None = None, meta: int | None = None,
+                       rutina: int | None = None, descanso_trabajo: int | None = None, descanso_clase: int | None = None):
+        self.almacen.guardar_perfil(despertar, dormir, meta, rutina, descanso_trabajo, descanso_clase)
         self._recargar_perfil()
-        self._responder("Perfil", f"Guardado. Despiertas {self.perfil.despertar:%H:%M}, duermes "
-                        f"{self.perfil.dormir:%H:%M}, meta de estudio {duracion_minutos(self.perfil.meta_estudio)}.",
-                        None, False, 6)
+        self._responder("Perfil", f"Guardado. {self._describir_perfil_corto()}.", None, False, 6)
+
+    def _describir_perfil_corto(self) -> str:
+        p = self.perfil
+        return (f"Despiertas {p.despertar:%H:%M}, duermes {p.dormir:%H:%M}, meta {duracion_minutos(p.meta_estudio)}; "
+                f"rutina {duracion_minutos(p.rutina)}, descanso {duracion_minutos(p.descanso_trabajo)} tras el trabajo "
+                f"y {duracion_minutos(p.descanso_clase)} tras clase")
+
+    def cambiar_traslado_bloque(self, id_: int, ida: int, vuelta: int | None):
+        """v3.25: los campos «ida» y «vuelta» de la pestaña Horario. vuelta None = igual que la ida."""
+        self.almacen.cambiar_traslado(id_, ida)
+        self.almacen.cambiar_traslado_vuelta(id_, None if vuelta == ida else vuelta)
+        self.refrescar()
 
     def agregar_actividad(self, texto: str, por_voz: bool = False) -> bool:
         a = interpretar_actividad(texto)
@@ -652,7 +810,7 @@ class Asistente(QObject):
             self._recargar_perfil()
             self._responder("Actividades", "Quité: " + ", ".join(a.nombre for a in borradas) + "." if borradas
                             else f"No encontré «{texto}» en tus actividades.", None, por_voz)
-        elif accion == "traslado":
+        elif accion in ("traslado", "traslado_vuelta"):
             lugar, d = normalizar(texto).strip(), leer_duracion(normalizar(c.destino or ""))
             bloques = [b for b in self.almacen.horario() if lugar and lugar in normalizar(b.titulo)]
             if not d or not bloques:
@@ -660,11 +818,20 @@ class Asistente(QObject):
                           else f"No tengo «{texto}» en tu horario. Anótalo primero: «horario: …».")
                 self._responder("Traslado", motivo, None, por_voz)
                 return
+            vuelta = accion == "traslado_vuelta"           # v3.25: «para volver del trabajo tardo 1 hora»
             for b in bloques:
-                self.almacen.cambiar_traslado(b.id, d[0])
+                if vuelta:
+                    self.almacen.cambiar_traslado_vuelta(b.id, None if d[0] == b.traslado else d[0])
+                else:
+                    self.almacen.cambiar_traslado(b.id, d[0])
             self.refrescar()
-            self._responder("Traslado", f"Anotado: {duracion_minutos(d[0])} para llegar a {bloques[0].titulo} "
-                            "(y otro tanto para volver). Ya lo resto de tus horas libres.",
+            b = next(x for x in self.almacen.horario() if x.id == bloques[0].id)
+            texto = (f"Anotado: {duracion_minutos(d[0])} para volver de {b.titulo}." if vuelta
+                     else f"Anotado: {duracion_minutos(d[0])} para llegar a {b.titulo}.")
+            texto += (f" Para volver: {duracion_minutos(b.vuelta)}." if not vuelta and b.vuelta != b.traslado
+                      else "" if vuelta else " Si para volver tardas más (esperas el bus), dime «para volver del "
+                      f"{b.titulo.split()[0].lower()} tardo …» o cámbialo en la pestaña Horario.")
+            self._responder("Traslado", texto + " Ya lo resto de tus horas libres.",
                             "Listo, lo resto de tus horas libres.", por_voz)
 
     # =============================================================== horario
@@ -677,9 +844,17 @@ class Asistente(QObject):
                       minimo, excepciones=self.almacen.excepciones(dia), extras=self._ocupaciones(dia))
 
     def _ocupaciones(self, dia: date) -> list[tuple[datetime, datetime, str]]:
-        """Tareas y eventos pendientes de ese día que tienen duración: [(inicio, fin, título)]."""
+        """
+        Lo que ocupa ese día además del horario: tareas y eventos pendientes con duración, y (v3.25) la rutina
+        de la mañana y los descansos después del trabajo o de clase. [(inicio, fin, título)]
+        """
         return [(t.fecha, t.fin, t.titulo) for t in self.almacen.pendientes()
-                if t.duracion and t.fecha.date() == dia]
+                if t.duracion and t.fecha.date() == dia] + self.pausas(dia)
+
+    def pausas(self, dia: date) -> list[tuple[datetime, datetime, str]]:
+        """La rutina de la mañana y los descansos de ese día (v3.25), según tu perfil."""
+        return pausas(dia, self.almacen.horario(), self.almacen.excepciones(dia), self.perfil.despertar,
+                      self.perfil.rutina, self.perfil.descansos)
 
     def bloque_que_choca(self, fecha: datetime, duracion: int | None, tipo: str = "tarea") -> Bloque | None:
         """
@@ -724,7 +899,7 @@ class Asistente(QObject):
                      f"{dia.day:02d}/{dia.month:02d}")
         libres = self.horas_libres(dia, ahora) if self.almacen.horario() else []
         agenda = agenda_del_dia(dia, self.almacen.horario(), self.almacen.excepciones(dia), pendientes, libres,
-                                self.almacen.ids_sugeridas())
+                                self.almacen.ids_sugeridas(), self.pausas(dia) if self.almacen.horario() else [])
         plan = self.plan_del_dia(dia, ahora) if dias >= 0 else Plan([], [])
         self.panel.mostrar_calendario(marcas, titulo, agenda, plan.sugerencias, plan.sin_lugar)
         if self.panel.modo_semana:                   # v3.21: las 7 columnas de la semana del día elegido
@@ -734,7 +909,8 @@ class Asistente(QObject):
                 d = lunes + timedelta(days=i)
                 libres_d = self.horas_libres(d, datetime.combine(d, hora(0))) if self.almacen.horario() else []
                 semana.append((d, agenda_del_dia(d, self.almacen.horario(), self.almacen.excepciones(d), pendientes,
-                                                 libres_d, self.almacen.ids_sugeridas())))
+                                                 libres_d, self.almacen.ids_sugeridas(),
+                                                 self.pausas(d) if self.almacen.horario() else [])))
             self.panel.mostrar_semana_cal(semana, self.perfil.despertar, self.perfil.dormir, ahora.date())
 
     def _agendar_dia(self, dia: date):
@@ -865,14 +1041,14 @@ class Asistente(QObject):
     def plan_del_dia(self, dia: date, ahora: datetime | None = None) -> Plan:
         """
         Qué te conviene hacer ese día en tus horas libres (si es hoy, desde ahora).
-        - Nada en los primeros MINUTOS_PARA_ARRANCAR después de despertar.
+        - Nada durante tu rutina de la mañana ni en tus descansos (v3.25: ya no están en horas_libres).
         - Lo que ya agendaste ese día («Gimnasio» o «Estudiar» como tarea) cuenta como planificado:
           no se vuelve a sugerir (y su tiempo ya está restado de tus horas libres).
         - Lo que rechazaste seguido en un momento del día, ahí no se sugiere.
         """
         ahora = ahora or datetime.now()
         hechas = self.almacen.actividades_hechas(lunes_de(dia), dia)
-        arranque = datetime.combine(dia, self.perfil.despertar) + timedelta(minutes=MINUTOS_PARA_ARRANCAR)
+        arranque = datetime.combine(dia, self.perfil.despertar) + timedelta(minutes=self.perfil.rutina)
         libres = [(max(a, arranque), b) for a, b in self.horas_libres(dia, ahora)]
         libres = [(a, b) for a, b in libres if b - a >= timedelta(minutes=15)]
         del_dia = [t for t in self.almacen.pendientes() if t.fecha.date() == dia]
@@ -1394,7 +1570,7 @@ class Asistente(QObject):
         elif accion == "saludo":
             self.saludar(forzado=True)
         elif accion in ("perfil", "despertar", "dormir", "meta_estudio", "actividad", "actividades",
-                        "borrar_actividad", "traslado"):
+                        "borrar_actividad", "traslado", "traslado_vuelta"):
             self._comando_perfil(c, por_voz)
         elif accion == "horario_agregar":
             self.agregar_bloque(c.texto or "", por_voz)

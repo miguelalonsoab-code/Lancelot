@@ -47,6 +47,15 @@ class Perfil:
     dormir: time = time(23, 0)
     meta_estudio: int = 100           # minutos de estudio al día
     actividades: list[Actividad] = field(default_factory=list)
+    # v3.25: tiempo que no es libre aunque no tengas nada anotado (ver horario.pausas)
+    rutina: int = 30                  # minutos desde que despiertas: levantarte, asearte, desayunar
+    descanso_trabajo: int = 30        # después del trabajo (desde que llegas)
+    descanso_clase: int = 15          # después de una clase
+
+    @property
+    def descansos(self) -> dict[str, int]:
+        """{categoría del bloque: minutos de descanso después}, para horario.pausas()."""
+        return {"trabajo": self.descanso_trabajo, "clase": self.descanso_clase}
 
 
 # --------------------------------------------------------------------------- horas

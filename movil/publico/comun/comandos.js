@@ -15,7 +15,9 @@ export const ACCIONES_CELULAR = new Set(["agenda", "vencidas", "vencidas_manana"
   // v3.21: horario fijo y perfil
   "horario_agregar", "horario_borrar", "despertar", "dormir", "meta_estudio", "perfil",
   // v3.24
-  "categoria"]);
+  "categoria",
+  // v3.25
+  "traslado", "traslado_vuelta"]);
 
 const PREFIJO = "(?:ponte en |pon(?:er)? |activa(?:r)? (?:el )?|entra(?:r)? (?:en|al) |modo )?";
 const CATEGORIA = "(clases?|curso|trabajo|chamba|otro|otra cosa)";
@@ -56,6 +58,10 @@ const REGLAS = [
   [String.raw`^(?:actividad|nueva actividad|agrega(?:r)? (?:la )?actividad|me gusta(?: hacer)?)\s*:?\s+(.+)$`, "actividad", "original"],
   ["^(?:borra|borrar|elimina|quita) (?:la )?actividad (?:de )?(.+)$", "borrar_actividad", "texto"],
   ["^(?:al|a la|hasta el|hasta la) (.+?) (?:tardo|me demoro|demoro|me toma|son) (.+)$", "traslado", "dos_textos"],
+  // v3.25: el traslado de vuelta aparte
+  ["^(?:para (?:volver|regresar) (?:del|de la|de)|de (?:vuelta|regreso) (?:del|de la|de)|del|de la|desde el|desde la) " +
+    String.raw`(?!\d)(.+?) (?:a (?:casa|mi casa) )?(?:tardo|me demoro|demoro|me toma|son) ((?:\d|una? |media|hora).*)$`,
+    "traslado_vuelta", "dos_textos"],
   ["^(?:mi horario|horario|ver (?:mi )?horario|muestrame mi horario|cual es mi horario)$", "horario_ver", null],
   ["^(?:cuando estoy libre|que tiempo libre tengo|cuanto tiempo libre tengo|tiempo libre|mis horas libres|horas libres|estoy libre)(?: (hoy|manana))?$",
     "libre", "texto"],

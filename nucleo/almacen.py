@@ -114,7 +114,8 @@ class Almacen:
                 tipo        TEXT    NOT NULL DEFAULT 'tarea',
                 anticipacion TEXT,                     -- '7,1' = avisar 7 y 1 días antes
                 duracion    INTEGER,                   -- minutos que ocupa (v3.14)
-                aviso_previo TEXT                      -- último aviso anticipado (no se sincroniza)
+                aviso_previo TEXT,                     -- último aviso anticipado (no se sincroniza)
+                reaviso     TEXT                       -- v3.26: 'AAAA-MM-DD HH:MM#n' re-avisos hechos (no se sincroniza)
             );
             CREATE INDEX IF NOT EXISTS idx_tareas_pend ON tareas(estado, fecha);
 
@@ -142,7 +143,8 @@ class Almacen:
                 fin     TEXT NOT NULL,
                 titulo  TEXT NOT NULL,
                 traslado INTEGER NOT NULL DEFAULT 0,   -- minutos de viaje antes y después (v3.13)
-                categoria TEXT NOT NULL DEFAULT 'otro' -- 'trabajo' | 'clase' | 'otro' (v3.22)
+                categoria TEXT NOT NULL DEFAULT 'otro', -- 'trabajo' | 'clase' | 'otro' (v3.22)
+                traslado_vuelta INTEGER                -- minutos para volver; NULL = igual que la ida (v3.25)
             );
 
             -- Excepciones al horario (v3.14): "el 1 de noviembre no trabajo", "vacaciones del 20 al 30 de diciembre"
@@ -200,6 +202,8 @@ class Almacen:
         self._migrar_para_sincronizar()
         if "traslado" not in {f["name"] for f in self.con.execute("PRAGMA table_info(horario)")}:
             self.con.execute("ALTER TABLE horario ADD COLUMN traslado INTEGER NOT NULL DEFAULT 0")   # v3.13
+        if "traslado_vuelta" not in {f["name"] for f in self.con.execute("PRAGMA table_info(horario)")}:
+            self.con.execute("ALTER TABLE horario ADD COLUMN traslado_vuelta INTEGER")              # v3.25
         if "categoria" not in {f["name"] for f in self.con.execute("PRAGMA table_info(horario)")}:   # v3.22
             self.con.execute("ALTER TABLE horario ADD COLUMN categoria TEXT NOT NULL DEFAULT 'otro'")
             for f in self.con.execute("SELECT id, titulo FROM horario").fetchall():     # los bloques que ya tenías
@@ -219,7 +223,7 @@ class Almacen:
                              ("sincronizada", "INTEGER NOT NULL DEFAULT 0"),
                              ("tipo", "TEXT NOT NULL DEFAULT 'tarea'"),        # v3.10: eventos
                              ("anticipacion", "TEXT"), ("aviso_previo", "TEXT"),
-                             ("duracion", "INTEGER")):
+                             ("duracion", "INTEGER"), ("reaviso", "TEXT")):      # v3.26: insistencia
             if nombre not in columnas:
                 self.con.execute(f"ALTER TABLE tareas ADD COLUMN {nombre} {tipo}")
         ahora = _ms()
@@ -311,6 +315,21 @@ class Almacen:
 
     def marcar_avisada(self, id_: int):
         self.con.execute("UPDATE tareas SET avisada = 1 WHERE id = ?", (id_,))
+
+    def por_reavisar(self, ahora: datetime, minutos: int) -> list[tuple[Tarea, str | None]]:
+        """
+        v3.26: tareas (no eventos) ya avisadas que siguen pendientes y cuya hora pasó hace menos de 'minutos',
+        con su registro de re-avisos (ver nucleo/insistencia.py). Igual que porReavisar del servidor.
+        """
+        filas = self.con.execute(
+            "SELECT * FROM tareas WHERE estado = 'pendiente' AND borrada = 0 AND avisada = 1 AND tipo = 'tarea' "
+            "AND fecha <= ? AND fecha >= ? ORDER BY fecha",
+            (ahora.strftime(FORMATO), (ahora - timedelta(minutes=minutos)).strftime(FORMATO))).fetchall()
+        return [(self._a_tarea(f), f["reaviso"]) for f in filas]
+
+    def marcar_reaviso(self, id_: int, registro: str):
+        """Como marcar_avisada: no es una edición, no se sincroniza."""
+        self.con.execute("UPDATE tareas SET reaviso = ? WHERE id = ?", (registro, id_))
         self.con.commit()
 
     def completar(self, id_: int, ahora: datetime | None = None) -> Tarea | None:
@@ -486,10 +505,11 @@ class Almacen:
     # --------------------------------------------------------------- horario
     def agregar_bloque(self, b: "Bloque") -> "Bloque":
         cur = self.con.execute(
-            "INSERT INTO horario (dias, inicio, fin, titulo, traslado, categoria) VALUES (?, ?, ?, ?, ?, ?)",
-            (",".join(map(str, b.dias)), f"{b.inicio:%H:%M}", f"{b.fin:%H:%M}", b.titulo, b.traslado, b.categoria))
+            "INSERT INTO horario (dias, inicio, fin, titulo, traslado, categoria, traslado_vuelta) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (",".join(map(str, b.dias)), f"{b.inicio:%H:%M}", f"{b.fin:%H:%M}", b.titulo, b.traslado, b.categoria,
+             b.traslado_vuelta))
         self.con.commit()
-        return Bloque(b.dias, b.inicio, b.fin, b.titulo, cur.lastrowid, b.traslado, b.categoria)
+        return Bloque(b.dias, b.inicio, b.fin, b.titulo, cur.lastrowid, b.traslado, b.categoria, b.traslado_vuelta)
 
     def cambiar_categoria(self, id_: int, categoria: str) -> bool:
         """Pone la categoría de un bloque (v3.22). False si no existe o la categoría no es válida."""
@@ -500,13 +520,21 @@ class Almacen:
         return cur.rowcount > 0
 
     def cambiar_traslado(self, id_: int, minutos: int):
-        self.con.execute("UPDATE horario SET traslado = ? WHERE id = ?", (max(0, int(minutos)), id_))
+        """El traslado de IDA (antes del bloque). Si no anotaste la vuelta aparte, también vale para volver."""
+        self.con.execute("UPDATE horario SET traslado = ? WHERE id = ?", (max(0, min(int(minutos), 240)), id_))
+        self.con.commit()
+
+    def cambiar_traslado_vuelta(self, id_: int, minutos: int | None):
+        """v3.25: el traslado de VUELTA (esperar el bus + viaje). None = igual que la ida."""
+        valor = None if minutos is None else max(0, min(int(minutos), 240))
+        self.con.execute("UPDATE horario SET traslado_vuelta = ? WHERE id = ?", (valor, id_))
         self.con.commit()
 
     def horario(self) -> list["Bloque"]:
         """Tus bloques fijos, ordenados por primer día y hora."""
         bloques = [Bloque(tuple(int(d) for d in f["dias"].split(",")), hora.fromisoformat(f["inicio"]),
-                          hora.fromisoformat(f["fin"]), f["titulo"], f["id"], f["traslado"], f["categoria"])
+                          hora.fromisoformat(f["fin"]), f["titulo"], f["id"], f["traslado"], f["categoria"],
+                          f["traslado_vuelta"])
                    for f in self.con.execute("SELECT * FROM horario").fetchall()]
         return sorted(bloques, key=lambda b: (min(b.dias), b.inicio))
 
@@ -551,9 +579,20 @@ class Almacen:
             meta = int(leer("perfil_meta_estudio", str(base.meta_estudio)))
         except ValueError:
             despertar, dormir, meta = base.despertar, base.dormir, base.meta_estudio
-        return Perfil(despertar, dormir, meta, self.actividades())
+        minutos = {}
+        for campo in ("rutina", "descanso_trabajo", "descanso_clase"):                       # v3.25
+            try:
+                minutos[campo] = max(0, min(int(leer(f"perfil_{campo}", str(getattr(base, campo)))), 240))
+            except ValueError:
+                minutos[campo] = getattr(base, campo)
+        return Perfil(despertar, dormir, meta, self.actividades(), **minutos)
 
-    def guardar_perfil(self, despertar: hora | None = None, dormir: hora | None = None, meta_estudio: int | None = None):
+    def guardar_perfil(self, despertar: hora | None = None, dormir: hora | None = None, meta_estudio: int | None = None,
+                       rutina: int | None = None, descanso_trabajo: int | None = None, descanso_clase: int | None = None):
+        for campo, valor in (("rutina", rutina), ("descanso_trabajo", descanso_trabajo),
+                             ("descanso_clase", descanso_clase)):                              # v3.25: 0 a 240 min
+            if valor is not None:
+                self.guardar_ajuste(f"perfil_{campo}", str(max(0, min(int(valor), 240))))
         if despertar is not None:
             self.guardar_ajuste("perfil_despertar", f"{despertar:%H:%M}")
         if dormir is not None:

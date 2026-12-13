@@ -11,7 +11,7 @@ from pathlib import Path
 NOMBRE_ASISTENTE = "Lancelot"           # cómo se llama (burbujas, notificaciones, voz)
 NOMBRE_USUARIO = "Miguel"               # cómo te llama al avisarte
 APP_ID_WINDOWS = "miguel.asistente.recordatorios"  # para que Windows agrupe sus notificaciones
-VERSION = "3.24"                         # sale en el panel y en el instalador (súbela en cada versión)
+VERSION = "3.26"                         # sale en el panel y en el instalador (súbela en cada versión)
 MUTEX_WINDOWS = "LancelotEnEjecucion"   # el instalador lo busca para saber si Lancelot está abierto
 
 # --- Rutas -------------------------------------------------------------------
@@ -73,10 +73,21 @@ FRASES_HABLADAS = True            # además de mostrarla, la dice en voz alta (s
 # terminó una clase) te propone lo que toca, una sola vez por hueco y solo si estás frente a la laptop.
 SUGERENCIAS_AL_QUEDAR_LIBRE = True
 MINUTOS_PARA_SUGERIR = 20         # si llegas a la laptop hasta 20 min después de quedar libre, todavía te avisa
-MINUTOS_PARA_ARRANCAR = 30        # no sugiere nada en los primeros 30 min después de despertar (v3.16)
+MINUTOS_PARA_ARRANCAR = 30        # rutina de la mañana: nada se sugiere en los primeros 30 min tras despertar (v3.16)
+#                                   (v3.25: es el valor inicial; cámbialo en la pestaña Perfil)
+DESCANSO_TRABAJO = 30             # v3.25: descanso después del trabajo, desde que llegas (editable en Perfil)
+DESCANSO_CLASE = 15               # v3.25: descanso después de una clase (editable en Perfil)
+AVISO_DESPERTAR = True            # v3.25: a tu hora de despertar, la cara te ayuda a arrancar (si la laptop está prendida)
+AVISO_DESPERTAR_EN_CELULAR = True  # v3.25: y el servidor te manda la misma notificación al celular
 RECHAZOS_PARA_APRENDER = 2        # si dices "Ahora no" 2 veces a lo mismo en el mismo momento del día…
 DIAS_QUE_RECUERDA_RECHAZOS = 21   # …durante 3 semanas no te lo sugiere en ese momento (mañana/tarde/noche)
 SUGERENCIAS_EN_CELULAR = True     # el servidor también te avisa en el celular al quedar libre (v3.20)
+# v3.26: insistencia. Si una tarea sigue pendiente, se vuelve a avisar a los +10 y +30 min (laptop y celular),
+# nunca de noche, en el trabajo, en clase, en la rutina ni en el descanso (ver nucleo/insistencia.py).
+INSISTIR = True
+# Repaso de pendientes: al terminar la rutina (en la laptop, es el saludo), al terminar el descanso del trabajo
+# y una hora antes de dormir. Solo si hay algo pendiente.
+REPASO_PENDIENTES = True
 MINUTOS_MAS_TARDE = 60            # «⏰ Más tarde»: te lo vuelve a proponer en 1 hora o en tu próximo hueco (v3.17)
 
 # --- Eventos (v3.10) ----------------------------------------------------------------

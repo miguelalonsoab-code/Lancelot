@@ -44,8 +44,10 @@ test("tareas del día, con repeticiones", () => {
 test("horas libres: horario, excepción y tareas con duración", () => {
   const ctx = combinar(LAPTOP);
   const txt = (l) => l.map(([a, b]) => `${aTexto(a).slice(11)}-${aTexto(b).slice(11)}`);
-  assert.deepEqual(txt(horasLibres(ctx, TAREAS, deIsoDia("2026-10-23"), null)), ["06:00-07:45", "18:15-19:00", "21:00-23:00"]);
-  assert.deepEqual(txt(horasLibres(ctx, TAREAS, deIsoDia("2026-11-02"), null)), ["06:00-23:00"]);   // no trabaja
+  // v3.25: sin la rutina de la mañana (30 min) ni el descanso al llegar del trabajo (18:15–18:45: lo que queda
+  // antes del examen de las 19:00 son 15 min, menos que el mínimo de 30)
+  assert.deepEqual(txt(horasLibres(ctx, TAREAS, deIsoDia("2026-10-23"), null)), ["06:30-07:45", "21:00-23:00"]);
+  assert.deepEqual(txt(horasLibres(ctx, TAREAS, deIsoDia("2026-11-02"), null)), ["06:30-23:00"]);   // no trabaja
 });
 
 test("plan del día: margen al despertar, estudio de hoy y lo ya agendado", () => {
@@ -62,8 +64,8 @@ test("agenda y marcas del calendario", () => {
   const ctx = combinar(LAPTOP);
   const agenda = agendaDelDia(ctx, TAREAS, deIsoDia("2026-10-23"), f("2026-10-22 10:00"));
   assert.deepEqual(agenda.map((i) => `${i.tipo} ${aTexto(i.inicio).slice(11)} ${i.titulo}`), [
-    "libre 06:00 Libre", "tarea 07:00 Regar plantas", "bloque 08:30 Trabajo en Sanna", "libre 18:15 Libre",
-    "evento 19:00 Examen de redes", "libre 21:00 Libre"]);
+    "pausa 06:00 Rutina de la mañana", "libre 06:30 Libre", "tarea 07:00 Regar plantas", "bloque 08:30 Trabajo en Sanna",
+    "pausa 18:15 Descanso", "evento 19:00 Examen de redes", "libre 21:00 Libre"]);      // v3.25: rutina y descanso
   const libre = agendaDelDia(ctx, TAREAS, deIsoDia("2026-11-02"), f("2026-10-22 10:00"));
   assert.equal(libre[0].tipo, "excepcion");
   assert.ok(libre.find((i) => i.tipo === "bloque").liberado);
@@ -97,7 +99,7 @@ test("v3.21: horario fijo y perfil cambiados desde el celular", () => {
   assert.deepEqual([ctx.perfil.despertar, ctx.perfil.dormir, ctx.perfil.meta_estudio], ["06:00", "23:30", 60]);
   // Sin el trabajo, el miércoles queda libre hasta la clase
   const txt = (l) => l.map(([a, b]) => `${aTexto(a).slice(11)}-${aTexto(b).slice(11)}`);
-  assert.deepEqual(txt(horasLibres(ctx, [], deIsoDia("2026-10-28"), null)), ["06:00-19:30", "22:40-23:30"]);
+  assert.deepEqual(txt(horasLibres(ctx, [], deIsoDia("2026-10-28"), null)), ["06:30-19:30", "22:40-23:30"]);   // v3.25: rutina
 });
 
 test("v3.22: la agenda trae la categoría de cada bloque (también con un contexto viejo, sin ella)", () => {
@@ -127,4 +129,21 @@ test("v3.23: la categoría cambiada en el celular se ve al instante (y solo en e
     [["Trabajo en Sanna", "trabajo", false], ["Inglés", "clase", true]]);
   const [, ingles] = agendaDelDia(ctx, [], deIsoDia("2026-10-26"), null).filter((i) => i.tipo === "bloque");
   assert.equal(ingles.categoria, "clase");
+});
+
+test("v3.25: traslado de ida y vuelta y perfil (rutina, descansos) cambiados desde el celular", () => {
+  const conIds = { ...LAPTOP, horario: LAPTOP.horario.map((b) => ({ ...b, id: 5, categoria: "trabajo" })) };
+  const ctx = combinar(conIds, [
+    { id: 1, tipo: "traslado_bloque", datos: { id: 5, ida: 45, vuelta: 65 } },
+    { id: 2, tipo: "perfil", datos: { rutina: 45, descanso_trabajo: 20 } }]);
+  const [b] = ctx.horario;
+  assert.deepEqual([b.traslado, b.traslado_vuelta, b.trasladoPendiente], [45, 65, true]);
+  assert.deepEqual([ctx.perfil.minutos_para_arrancar, ctx.perfil.descanso_trabajo], [45, 20]);
+  const txt = (l) => l.map(([a, z]) => `${aTexto(a).slice(11)}-${aTexto(z).slice(11)}`);
+  // 06:00 + 45 min de rutina; vuelve 17:30 + 65 = 18:35, descansa 20 min -> libre desde 18:55
+  assert.deepEqual(txt(horasLibres(ctx, [], deIsoDia("2026-10-28"), null)), ["06:45-07:45", "18:55-23:00"]);
+  const vuelta = combinar(conIds, [{ id: 1, tipo: "traslado_bloque", datos: { id: 5, vuelta: null } }]).horario[0];
+  assert.deepEqual([vuelta.traslado, vuelta.traslado_vuelta], [45, null], "vuelta null = igual que la ida");
+  const agenda = agendaDelDia(ctx, [], deIsoDia("2026-10-28"), null).find((i) => i.tipo === "bloque");
+  assert.equal(agenda.detalle, "Traslado: 45 min antes y 1 h 5 min después");
 });

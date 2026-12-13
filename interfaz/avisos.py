@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from config import HABLAR_MENSAJES_ESTUDIO
 from notificadores.base import Notificador
 from nucleo.almacen import Tarea
+from nucleo.insistencia import es_ultimo_reaviso
 from nucleo.pomodoro import ESPERANDO
 
 if TYPE_CHECKING:
@@ -36,21 +37,30 @@ class GestorAvisos:
     def __init__(self, asistente: "Asistente"):
         self.a = asistente
         self.cola: list[int] = []                 # ids de tareas avisadas esperando respuesta
+        self.insistencia: dict[int, int] = {}     # v3.26: id -> cuántas veces se volvió a avisar
         self._mensaje_actual = None               # mensaje fijo que se está mostrando
         self._mensaje_pendiente = None            # mensaje fijo que espera a que se libere la burbuja
 
         b = asistente.burbuja
         b.hecho.connect(asistente.completar)
         b.posponer.connect(asistente.posponer)
+        b.a_manana.connect(asistente.pasar_a_manana)
         b.accion.connect(self._al_pulsar_boton)
 
     # ================================================================ tareas
-    def encolar(self, tarea_id: int):
-        if tarea_id not in self.cola:
+    def encolar(self, tarea_id: int, insistencia: int = 0):
+        """insistencia > 0 (v3.26): es un re-aviso; la tarea pasa al frente de la cola para que se vea ya."""
+        if insistencia:
+            self.insistencia[tarea_id] = insistencia
+            if tarea_id in self.cola:
+                self.cola.remove(tarea_id)
+            self.cola.insert(0, tarea_id)
+        elif tarea_id not in self.cola:
             self.cola.append(tarea_id)
         self.mostrar_siguiente()
 
     def quitar(self, tarea_id: int):
+        self.insistencia.pop(tarea_id, None)
         if tarea_id in self.cola:
             self.cola.remove(tarea_id)
         if self.a.burbuja.tarea_id == tarea_id:
@@ -66,9 +76,10 @@ class GestorAvisos:
                 if cara.isVisible():
                     if burbuja.tipo == "mensaje" and self._mensaje_actual:
                         self._mensaje_pendiente = self._mensaje_actual   # no perder "¿seguimos?"
-                    burbuja.mostrar_tarea(tarea, cara.frameGeometry(), len(self.cola) - 1)
+                    n = self.insistencia.get(tarea.id, 0)
+                    burbuja.mostrar_tarea(tarea, cara.frameGeometry(), len(self.cola) - 1, n, es_ultimo_reaviso(n))
                 return
-            self.cola.pop(0)                         # se borró o completó desde el panel
+            self.insistencia.pop(self.cola.pop(0), None)      # se borró o completó desde el panel
         if burbuja.tipo == "tarea":
             burbuja.ocultar()
         if self._mensaje_pendiente and burbuja.tipo is None:
@@ -135,6 +146,8 @@ class GestorAvisos:
             "actualizar": self.a.actualizar_ahora,
             "omitir_version": self.a.omitir_actualizacion,
             "agendar_plan": self.a.agendar_plan,          # v3.16: sugerencias
+            "ver_pendientes": self.a.abrir_panel,         # v3.26: repaso de pendientes
+            "vencidas_a_manana": self.a.reprogramar_vencidas,
             "sugerencia_si": self.a.aceptar_sugerencia,
             "sugerencia_no": self.a.rechazar_sugerencia,
             "sugerencia_luego": self.a.posponer_sugerencia,

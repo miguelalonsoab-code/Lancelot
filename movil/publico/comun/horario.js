@@ -197,7 +197,17 @@ export function describirDias(dias) {
 
 /** 'lun a vie 09:00–18:00 · Trabajo' (+ ' · traslado 45 min') */
 export function describirBloque(b) {
-  return `${describirDias(b.dias)} ${b.inicio}–${b.fin} · ${b.titulo}` + (b.traslado ? ` · traslado ${duracionMinutos(b.traslado)}` : "");
+  return `${describirDias(b.dias)} ${b.inicio}–${b.fin} · ${b.titulo}` + describirTraslado(b.traslado || 0, vueltaDe(b));
+}
+
+/** v3.25: minutos de traslado DESPUÉS del bloque: la vuelta si se anotó aparte, si no, la ida (como Bloque.vuelta). */
+export const vueltaDe = (b) => (b.traslado_vuelta ?? b.traslado) || 0;
+
+/** ' · traslado 45 min' · ' · ida 45 min, vuelta 1 h 5 min' · '' (como describir_traslado en Python). */
+export function describirTraslado(ida, vuelta) {
+  if (!ida && !vuelta) return "";
+  if (ida === vuelta) return ` · traslado ${duracionMinutos(ida)}`;
+  return ` · ida ${duracionMinutos(ida)}, vuelta ${duracionMinutos(vuelta)}`;
 }
 
 /** 'sáb 01/11 · No trabajo' o '20/12–30/12 · Vacaciones' */
@@ -325,9 +335,43 @@ export function delDia(dia, bloques, excepciones = []) {
 /** Lo ocupado de ese día, ordenado: bloques (con traslado) y extras [(inicio, fin, título)]. */
 export function ocupado(dia, bloques, excepciones = [], extras = []) {
   const salida = delDia(dia, bloques, excepciones).map((b) => [
-    sumarMinutos(enDia(dia, b.inicio), -(b.traslado || 0)), sumarMinutos(enDia(dia, b.fin), b.traslado || 0), b.titulo]);
+    sumarMinutos(enDia(dia, b.inicio), -(b.traslado || 0)), sumarMinutos(enDia(dia, b.fin), vueltaDe(b)), b.titulo]);
   const d = isoDia(dia);
   salida.push(...extras.filter((x) => isoDia(x[0]) === d));
+  return salida.sort((x, y) => x[0] - y[0] || x[1] - y[1] || (x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : 0));
+}
+
+// ------------------------------------------------------------ pausas (v3.25)
+export const TITULO_RUTINA = "Rutina de la mañana";
+export const TITULO_DESCANSO = "Descanso";
+const MINIMO_PAUSA = 5;
+
+/**
+ * La rutina de la mañana y los descansos después de cada bloque (según su categoría), como pausas() de
+ * nucleo/horario.py: [[inicio, fin, título]], en el formato de los 'extras' de huecos().
+ * despertar: "HH:MM"; descansos: { trabajo: 30, clase: 15 }.
+ */
+export function pausasDelDia(dia, bloques, excepciones, despertar, rutina = 0, descansos = {}) {
+  dia = soloFecha(dia);
+  const salida = [];
+  if (rutina > 0) {
+    const a = enDia(dia, despertar);
+    salida.push([a, sumarMinutos(a, rutina), TITULO_RUTINA]);
+  }
+  const delD = delDia(dia, bloques, excepciones);
+  for (const b of delD) {
+    const m = descansos[categoriaDe(b)] || 0;
+    if (m <= 0 || b.fin >= "23:59") continue;
+    const a = sumarMinutos(enDia(dia, b.fin), vueltaDe(b));
+    let fin = sumarMinutos(a, m);
+    for (const x of delD) {
+      if (x !== b && x.inicio >= b.fin) {
+        const llega = sumarMinutos(enDia(dia, x.inicio), -(x.traslado || 0));
+        if (llega < fin) fin = llega;
+      }
+    }
+    if (fin - a >= MINIMO_PAUSA * 60000) salida.push([a, fin, TITULO_DESCANSO]);
+  }
   return salida.sort((x, y) => x[0] - y[0] || x[1] - y[1] || (x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : 0));
 }
 

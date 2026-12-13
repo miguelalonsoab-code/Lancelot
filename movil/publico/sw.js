@@ -2,12 +2,14 @@
  * Service worker: la parte de la app que sigue viva aunque la cierres.
  *
  *  - Recibe las notificaciones que manda el servidor y las muestra, con botones
- *    "✓ Hecho" y "+10 min" que funcionan sin abrir la app.
+ *    "✓ Hecho" y "+10 min" que funcionan sin abrir la app. v3.26: si sigue pendiente, el servidor vuelve a
+ *    avisar (+10 y +30 min); el aviso nuevo REEMPLAZA al anterior (mismo tag) y en el último el segundo botón
+ *    es "Mañana". Android muestra como mucho 2 botones.
  *  - Guarda una copia de la app para que abra al instante (y sin internet muestre algo).
  *
  * La copia guardada se renueva sola cada vez que abres la app con internet.
  */
-const VERSION = "lancelot-1.9";
+const VERSION = "lancelot-1.11";
 const ARCHIVOS = [
   "/", "/index.html", "/estilos.css", "/app.js", "/cara.js", "/manifest.webmanifest",
   "/comun/fechas.js", "/comun/interprete.js", "/comun/comandos.js", "/comun/planificador.js", "/comun/frases.js",
@@ -43,6 +45,14 @@ self.addEventListener("fetch", (e) => {
 });
 
 // ------------------------------------------------------------ notificaciones
+/** v3.26: el texto sube de tono con cada re-aviso. */
+function cuerpoDeTarea(d) {
+  if (d.evento) return `Es hoy, a las ${d.hora}`;
+  if (d.ultimo) return `Última vez que te insisto: era para las ${d.hora}. ¿La haces ahora o la pasamos a mañana?`;
+  if (d.reaviso) return `Sigue pendiente: era para las ${d.hora}.`;
+  return `Era para las ${d.hora}`;
+}
+
 async function avisarALaApp(datos) {
   for (const cliente of await self.clients.matchAll({ type: "window" })) cliente.postMessage(datos);
 }
@@ -55,13 +65,14 @@ self.addEventListener("push", (e) => {
   if (datos.tipo === "tarea") {
     aviso = self.registration.showNotification(datos.evento ? `📅 ${datos.titulo}` : datos.titulo, {
       ...comun,
-      body: datos.evento ? `Es hoy, a las ${datos.hora}` : `Era para las ${datos.hora}`,
+      body: cuerpoDeTarea(datos),
       tag: datos.id,                       // si llega otra de la misma tarea, reemplaza a la anterior
       renotify: true,
       requireInteraction: true,            // se queda hasta que la atiendas
       vibrate: [200, 100, 200],
       data: datos,
-      actions: [{ action: "hecho", title: "✓ Hecho" }, { action: "posponer", title: "+10 min" }],
+      actions: [{ action: "hecho", title: "✓ Hecho" },
+                datos.ultimo ? { action: "manana", title: "Mañana" } : { action: "posponer", title: "+10 min" }],
     });
   } else if (datos.tipo === "hueco") {      // v3.21: sugerencia al quedar libre, con botones
     aviso = self.registration.showNotification(datos.titulo, {
@@ -80,7 +91,7 @@ self.addEventListener("push", (e) => {
 self.addEventListener("notificationclick", (e) => {
   const datos = e.notification.data || {};
   e.notification.close();
-  const deTarea = datos.tipo === "tarea" && (e.action === "hecho" || e.action === "posponer");
+  const deTarea = datos.tipo === "tarea" && ["hecho", "posponer", "manana"].includes(e.action);
   const deHueco = datos.tipo === "hueco" && (e.action === "lo_hago" || e.action === "luego");
   if (deTarea || deHueco) {
     // El botón usa la firma que trajo la notificación: solo sirve para esto y esta acción

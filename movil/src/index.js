@@ -18,10 +18,13 @@ import { aManana } from "../publico/comun/planificador.js";
 import { Almacen, REPETICIONES_VALIDAS, TIPOS_VALIDOS, limpiarAnticipacion, limpiarDuracion } from "./almacen.js";
 import { enviar } from "./push.js";
 import { huecos, isoDia } from "../publico/comun/horario.js";
-import { combinar, horasLibres, planDelDia } from "../publico/contexto.js";
+import { combinar, horasLibres, pausasDe, planDelDia } from "../publico/contexto.js";
+import { avisoDespertar } from "../publico/comun/frases.js";
+import { LIMITE_REAVISO, esUltimoReaviso, momentoTranquilo, momentosRevision, reavisoPendiente,
+  registroReaviso, resumenPendientes, revisionPendiente } from "../publico/comun/insistencia.js";
 import { accionValida, autorizado, firmarAccion } from "./seguridad.js";
 
-const VERSION_SERVIDOR = "1.8";   // (el archivo principal de un Worker solo puede exportar "default")
+const VERSION_SERVIDOR = "2.0";   // (el archivo principal de un Worker solo puede exportar "default")
 
 export default {
   async fetch(request, env) {
@@ -325,6 +328,17 @@ function validarAccion(a) {
     if (d.categoria !== undefined) datos.categoria = d.categoria;
     return { tipo, datos };
   }
+  if (tipo === "traslado_bloque") {            // v3.25: minutos de ida y de vuelta (null = vuelta igual que la ida)
+    const minutos = (x) => Number.isInteger(x) && x >= 0 && x <= 240;
+    const datos = { id: d.id };
+    if (d.ida !== undefined) datos.ida = d.ida;
+    if (d.vuelta !== undefined) datos.vuelta = d.vuelta;
+    if (!Number.isInteger(d.id) || d.id <= 0 || (datos.ida === undefined && datos.vuelta === undefined) ||
+        (datos.ida !== undefined && !minutos(datos.ida)) || (datos.vuelta !== undefined && datos.vuelta !== null && !minutos(datos.vuelta))) {
+      throw new ErrorPedido("Acción inválida");
+    }
+    return { tipo, datos };
+  }
   if (tipo === "categoria_bloque") {           // v3.23: Trabajo · Clase · Otro desde el celular
     if (!Number.isInteger(d.id) || d.id <= 0 || !["trabajo", "clase", "otro"].includes(d.categoria)) {
       throw new ErrorPedido("Acción inválida");
@@ -340,7 +354,10 @@ function validarAccion(a) {
     if (d.despertar !== undefined) datos.despertar = d.despertar;
     if (d.dormir !== undefined) datos.dormir = d.dormir;
     if (d.meta_estudio !== undefined) datos.meta_estudio = d.meta_estudio;
-    if (!Object.keys(datos).length || [datos.despertar, datos.dormir].some((h) => h !== undefined && !esHora(h)) ||
+    for (const k of ["rutina", "descanso_trabajo", "descanso_clase"]) if (d[k] !== undefined) datos[k] = d[k];   // v3.25
+    const minutosMal = ["rutina", "descanso_trabajo", "descanso_clase"]
+      .some((k) => datos[k] !== undefined && (!Number.isInteger(datos[k]) || datos[k] < 0 || datos[k] > 240));
+    if (!Object.keys(datos).length || [datos.despertar, datos.dormir].some((h) => h !== undefined && !esHora(h)) || minutosMal ||
         (datos.meta_estudio !== undefined && (!Number.isInteger(datos.meta_estudio) || datos.meta_estudio < 0 || datos.meta_estudio > 1440))) {
       throw new ErrorPedido("Perfil inválido");
     }
@@ -376,7 +393,7 @@ function validarCambio(c) {
 
 // ------------------------------------------------------------ notificaciones
 async function accionDeNotificacion({ id, fecha, accion, firma, nombre }, env) {
-  if (!["hecho", "posponer", "lo_hago", "luego"].includes(accion) || !(await accionValida(env, id, fecha, accion, firma))) {
+  if (!["hecho", "posponer", "manana", "lo_hago", "luego"].includes(accion) || !(await accionValida(env, id, fecha, accion, firma))) {
     return json({ error: "Firma inválida" }, 403);
   }
   const almacen = new Almacen(env.DB);
@@ -389,6 +406,11 @@ async function accionDeNotificacion({ id, fecha, accion, firma, nombre }, env) {
   if (accion === "hecho") {
     const r = await almacen.completar(id, ahora, fecha);
     return json({ ok: true, mensaje: r?.yaResuelta ? "Esa tarea ya estaba resuelta." : `✓ ${tarea.titulo}` });
+  }
+  if (accion === "manana") {                       // v3.26: el botón del último re-aviso
+    const nueva = aManana(desdeTexto(tarea.fecha), ahora);
+    await almacen.reprogramar(id, aTexto(nueva));
+    return json({ ok: true, mensaje: `Mañana a las ${hhmm(nueva)}: ${tarea.titulo}` });
   }
   await almacen.posponer(id, 10, ahora);
   return json({ ok: true, mensaje: `+10 min: ${tarea.titulo}` });
@@ -452,15 +474,17 @@ async function avisarVencidas(env) {
   for (const t of await almacen.porAvisar(ahora, 5)) {
     if (!puedeAvisar) { await almacen.marcarAvisada(t.id, t.fecha); continue; }   // nadie a quien avisar
     if (intentos >= MAX_ENVIOS_POR_MINUTO) break;
-    const r = await enviarATodos(env, almacen, {
-      tipo: "tarea", evento: t.tipo === "evento", id: t.id, titulo: t.titulo, fecha: t.fecha, hora: hhmm(desdeTexto(t.fecha)),
-      firmas: { hecho: await firmarAccion(env, t.id, t.fecha, "hecho"),
-                posponer: await firmarAccion(env, t.id, t.fecha, "posponer") },
-    }, firmas);
+    const r = await enviarATodos(env, almacen, await avisoDeTarea(env, t, ["hecho", "posponer"]), firmas);
     intentos += r.intentos;
     // Una sola notificación por ocurrencia. Si no llegó a ningún celular (Google caído, sin internet),
     // se reintenta cada minuto durante 10 minutos.
-    if (r.enviadas > 0 || t.fecha <= hace10min) await almacen.marcarAvisada(t.id, t.fecha);
+    if (r.enviadas > 0 || t.fecha <= hace10min) {
+      await almacen.marcarAvisada(t.id, t.fecha);
+      // v3.26: si el aviso salió tarde (+10 o +30 ya pasaron), esas marcas cuentan como hechas: no llega un re-aviso
+      // pegado al primero
+      const pasados = reavisoPendiente(desdeTexto(t.fecha), null, ahora);
+      if (pasados) await almacen.marcarReaviso(t.id, t.fecha, registroReaviso(desdeTexto(t.fecha), pasados));
+    }
   }
   // Avisos anticipados de eventos ("📅 Aniversario · falta 1 semana"). Un solo intento: si no llegó,
   // el próximo aviso (o el del mismo día) lo cubre.
@@ -475,7 +499,105 @@ async function avisarVencidas(env) {
     }
     await almacen.marcarAvisoPrevio(t.id, ahora);
   }
+  if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await avisarDespertar(env, almacen, ahora, firmas);
+  if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await reavisar(env, almacen, ahora, firmas, intentos);
+  if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await avisarRevision(env, almacen, ahora, firmas);
   if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) await avisarHueco(env, almacen, ahora, firmas);
+}
+
+// ------------------------------------------------------------ insistencia (v3.26)
+/** Los datos de la tarea para la notificación, con sus dos botones firmados. */
+async function avisoDeTarea(env, t, botones, extra = {}) {
+  const firmas = {};
+  for (const b of botones) firmas[b] = await firmarAccion(env, t.id, t.fecha, b);
+  return { tipo: "tarea", evento: t.tipo === "evento", id: t.id, titulo: t.titulo, fecha: t.fecha,
+           hora: hhmm(desdeTexto(t.fecha)), firmas, ...extra };
+}
+
+/** Horario, rutina y descansos (lo que sabe la laptop) para decidir si ahora conviene callarse. */
+async function tranquiloAhora(almacen, ahora) {
+  const base = await almacen.contexto();
+  const ctx = combinar(base, await almacen.acciones());
+  const p = ctx.perfil;
+  return { base, ctx, tranquilo: momentoTranquilo(ahora, ctx.horario, ctx.excepciones,
+    pausasDe(ctx, conHora(ahora, 0, 0)), p.despertar, p.dormir) };
+}
+
+/**
+ * Vuelve a avisar de las tareas que siguen pendientes: a los +10 y +30 min (comun/insistencia.js). No insiste de
+ * noche, en el trabajo, en clase, en la rutina ni en el descanso: espera a que termines (si pasaron las dos
+ * marcas, llega UN solo aviso). En el último, «+10 min» se cambia por «Mañana». Un solo intento por re-aviso.
+ * Se apaga desde la laptop: INSISTIR = False en config.py. Devuelve cuántos envíos intentó.
+ */
+async function reavisar(env, almacen, ahora, firmas, yaIntentados) {
+  const tareas = await almacen.porReavisar(ahora, LIMITE_REAVISO);
+  if (!tareas.length) return 0;
+  const { base, tranquilo } = await tranquiloAhora(almacen, ahora);
+  if (base?.perfil?.insistir === false || tranquilo) return 0;
+  let intentos = 0;
+  for (const t of tareas) {
+    const fecha = desdeTexto(t.fecha);
+    const n = reavisoPendiente(fecha, t.reaviso, ahora);
+    if (n === null) continue;
+    if (yaIntentados + intentos >= MAX_ENVIOS_POR_MINUTO) break;
+    const ultimo = esUltimoReaviso(n);
+    const r = await enviarATodos(env, almacen,
+      await avisoDeTarea(env, t, ["hecho", ultimo ? "manana" : "posponer"], { reaviso: n, ultimo }), firmas);
+    intentos += r.intentos;
+    await almacen.marcarReaviso(t.id, t.fecha, registroReaviso(fecha, n));
+  }
+  return intentos;
+}
+
+const MINUTOS_GRACIA_REVISION = 5;   // si la laptop ya te lo mostró (estabas frente a ella), aquí no se repite
+
+/**
+ * Repaso de pendientes: al terminar la rutina, al terminar el descanso después del trabajo y una hora antes de
+ * dormir. Solo si hay algo pendiente (vencidas o lo que queda de hoy). Cada uno, una vez al día: lo que ya
+ * salió se guarda en el ajuste 'revision_avisada' y la laptop sube los suyos en el contexto.
+ * Se apaga desde la laptop: REPASO_EN_CELULAR = False en config.py.
+ */
+async function avisarRevision(env, almacen, ahora, firmas) {
+  const { base, ctx, tranquilo } = await tranquiloAhora(almacen, ahora);
+  if (!base?.perfil?.despertar || base.perfil.avisar_revision === false) return 0;
+  const p = ctx.perfil;
+  const dia = conHora(ahora, 0, 0), hoy = isoDia(dia);
+  const deHoy = (r) => (r?.dia === hoy && Array.isArray(r.claves) ? r.claves : []);
+  const propio = await almacen.leerAjuste("revision_avisada");
+  const hechas = new Set([...deHoy(propio), ...deHoy(base.revision_avisada)]);
+  const momentos = momentosRevision(dia, ctx.horario, ctx.excepciones, p.despertar, p.dormir,
+    p.minutos_para_arrancar ?? 30, p.descanso_trabajo ?? 30);
+  const clave = revisionPendiente(momentos, hechas, sumarMinutos(ahora, -MINUTOS_GRACIA_REVISION), tranquilo);
+  if (!clave) return 0;
+  await almacen.guardarAjuste("revision_avisada", { dia: hoy, claves: [...deHoy(propio), clave] });  // un intento
+  const resumen = resumenPendientes(await almacen.pendientes(), ahora, clave);
+  if (!resumen) return 0;                                  // nada pendiente: nada de ruido
+  const r = await enviarATodos(env, almacen, { tipo: "revision", id: `${hoy}-${clave}`, titulo: resumen[0],
+                                               cuerpo: resumen[1] }, firmas);
+  return r.intentos;
+}
+
+// ------------------------------------------------------------ despertar (v3.25)
+const MINUTOS_PARA_DESPERTAR = 10;   // si el cron se atrasó o el servidor estuvo caído, hasta 10 min después
+
+/**
+ * A tu hora de despertar: «Buenos días, Miguel. Son las 05:30. Levántate, toma agua, aséate y desayuna…».
+ * Una vez por día (ajuste 'despertar_avisado'). Se apaga desde la laptop: AVISO_DESPERTAR_EN_CELULAR = False.
+ * Devuelve cuántos envíos intentó (para el tope por minuto).
+ */
+async function avisarDespertar(env, almacen, ahora, firmas) {
+  const base = await almacen.contexto();
+  if (!base?.perfil?.despertar || base.perfil.avisar_despertar === false) return 0;
+  const ctx = combinar(base, await almacen.acciones());
+  const p = ctx.perfil;
+  const inicio = conHora(ahora, ...p.despertar.split(":").map(Number));
+  if (ahora < inicio || ahora >= sumarMinutos(inicio, MINUTOS_PARA_DESPERTAR)) return 0;
+  const hoy = isoDia(ahora);
+  if ((await almacen.leerAjuste("despertar_avisado")) === hoy) return 0;
+  await almacen.guardarAjuste("despertar_avisado", hoy);                 // un solo intento, llegue o no
+  const [titulo, cuerpo] = avisoDespertar(p.despertar, p.minutos_para_arrancar ?? 30, p.nombre || "");
+  const r = await enviarATodos(env, almacen, { tipo: "despertar", id: hoy, titulo, cuerpo }, firmas);
+  return r.intentos;
 }
 
 // ------------------------------------------------------------ hueco libre (v3.20)
@@ -499,8 +621,9 @@ async function avisarHueco(env, almacen, ahora, firmas) {
   if (await avisarPospuesto(env, almacen, ctx, tareas, dia, ahora, firmas)) return;
   const despertar = conHora(dia, ...ctx.perfil.despertar.split(":").map(Number));
   const inicio = huecos(dia, ctx.horario, ctx.perfil.despertar, ctx.perfil.dormir, null, 30, ctx.excepciones,
-    tareas.filter((t) => t.duracion && t.fecha.startsWith(isoDia(dia)))
-      .map((t) => [desdeTexto(t.fecha), sumarMinutos(desdeTexto(t.fecha), t.duracion), t.titulo]))
+    [...tareas.filter((t) => t.duracion && t.fecha.startsWith(isoDia(dia)))
+      .map((t) => [desdeTexto(t.fecha), sumarMinutos(desdeTexto(t.fecha), t.duracion), t.titulo]),
+     ...pausasDe(ctx, dia)])                      // v3.25: tras la rutina y tras el descanso, no antes
     .map(([a]) => a)
     .find((a) => a > despertar && sumarMinutos(a, MINUTOS_GRACIA_HUECO) <= ahora && ahora < sumarMinutos(a, MINUTOS_PARA_SUGERIR));
   if (!inicio) return;
