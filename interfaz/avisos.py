@@ -46,6 +46,7 @@ class GestorAvisos:
         b.posponer.connect(asistente.posponer)
         b.a_manana.connect(asistente.pasar_a_manana)
         b.accion.connect(self._al_pulsar_boton)
+        b.marcar_hecha.connect(asistente.completar)      # v3.27: los círculos de la lista del repaso
 
     # ================================================================ tareas
     def encolar(self, tarea_id: int, insistencia: int = 0):
@@ -89,10 +90,11 @@ class GestorAvisos:
 
     # ============================================================== mensajes
     def mostrar_mensaje(self, cabecera: str, texto: str, botones: list, color: str,
-                        segundos: int, sonar: bool):
+                        segundos: int, sonar: bool, **extras):
         """
         botones: [(texto, clave)] · segundos: 0 = fijo hasta que respondas
         sonar: además notificación de Windows y voz (salvo modo silencio)
+        extras (v3.27): dibujo (icono del chip), hora, lista (filas del repaso): ver Burbuja.mostrar_mensaje
         """
         if sonar and not self.a.silencio:
             self.a.notificador_windows.mensaje(cabecera, texto)
@@ -100,9 +102,9 @@ class GestorAvisos:
                 self.a.voz.decir(texto)
         if self.a.burbuja.tipo == "tarea":
             if segundos == 0:                        # solo vale la pena guardar los fijos
-                self._mensaje_pendiente = (cabecera, texto, botones, color, segundos)
+                self._mensaje_pendiente = (cabecera, texto, botones, color, segundos, extras)
             return
-        self._pintar(cabecera, texto, botones, color, segundos)
+        self._pintar(cabecera, texto, botones, color, segundos, extras)
 
     def ocultar_mensaje(self):
         if self.a.burbuja.tipo == "mensaje":
@@ -115,11 +117,12 @@ class GestorAvisos:
                 and not self._vigente(self._mensaje_actual)):
             self.ocultar_mensaje()
 
-    def _pintar(self, cabecera, texto, botones, color, segundos):
-        self._mensaje_actual = (cabecera, texto, botones, color, segundos) if segundos == 0 else None
+    def _pintar(self, cabecera, texto, botones, color, segundos, extras=None):
+        extras = extras or {}
+        self._mensaje_actual = (cabecera, texto, botones, color, segundos, extras) if segundos == 0 else None
         if self.a.cara.isVisible():
             self.a.burbuja.mostrar_mensaje(cabecera, texto, botones, color, segundos,
-                                           self.a.cara.frameGeometry())
+                                           self.a.cara.frameGeometry(), **extras)
 
     def _vigente(self, mensaje) -> bool:
         claves = {clave for _, clave in mensaje[2]}

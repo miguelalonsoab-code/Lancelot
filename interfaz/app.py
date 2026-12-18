@@ -70,9 +70,10 @@ from interfaz.avisos import GestorAvisos, NotificadorCara
 from interfaz.burbuja import Burbuja
 from interfaz.cara import Cara, pixmap_cara
 from interfaz.estudio import ModoEstudio
+from interfaz.hoy import resumen_del_dia
 from interfaz.panel import Panel
 from interfaz.sincronizador import Resultado, Sincronizador, leer_configuracion
-from interfaz.tema import cargar_fuentes
+from interfaz.tema import ZAFIRO, cargar_fuentes
 from notificadores.base import Notificador
 from notificadores.windows import NotificadorWindows
 from nucleo import aprendizaje
@@ -100,6 +101,8 @@ from nucleo.version import Actualizacion, resumen_notas
 from sensores.inactividad import segundos_inactivo
 
 log = logging.getLogger(__name__)
+MAXIMO_LISTA_REPASO = 4          # v3.27: tareas que el repaso deja marcar en la burbuja
+ZAFIRO_TINTA_ACENTO = ZAFIRO["acento_tinta"]
 
 # Confirmaciones habladas cuando un comando llega por voz
 _CONFIRMACION_VOZ = {
@@ -324,6 +327,7 @@ class Asistente(QObject):
             self.refrescar()
 
     # ------------------------------------------------------------ insistencia (v3.26)
+    # (v3.27) el repaso muestra hasta 4 tareas para marcar; el resto, en «Ver pendientes»
     def momento_tranquilo(self, ahora: datetime) -> str | None:
         """'noche' | 'bloque' | 'pausa' | 'estudio' si ahora conviene no insistir; None si se puede."""
         if self.estudio.activo:
@@ -394,12 +398,21 @@ class Asistente(QObject):
             return                                   # nada pendiente: nada de ruido
         titulo, texto = resumen
         hablado = f"{titulo}. {texto}"
-        texto = texto.replace(" · ", "\n").replace(". ¿", ".\n¿")      # en la burbuja, una idea por línea
-        botones = [("Ver pendientes", "ver_pendientes")]
+        # v3.27: en la burbuja, la pregunta como título y debajo una lista que se marca ahí mismo
+        pregunta = "¿" + texto.rsplit("¿", 1)[1] if "¿" in texto else texto
+        pendientes = [t for t in self.almacen.pendientes()
+                      if (not t.es_evento and t.fecha <= ahora) or t.fecha.date() == ahora.date()]
+        lista = [(t.id, t.titulo, "vencida" if t.fecha <= ahora and not t.es_evento else f"{t.fecha:%H:%M}",
+                  t.fecha <= ahora and not t.es_evento) for t in pendientes[:MAXIMO_LISTA_REPASO]]
+        if len(pendientes) > MAXIMO_LISTA_REPASO:
+            pregunta += f"\n(y {len(pendientes) - MAXIMO_LISTA_REPASO} más en Ver pendientes)"
+        botones = []
         if clave == "noche" and self.almacen.vencidas(ahora):
             botones.append(("Vencidas a mañana", "vencidas_a_manana"))
-        botones.append(("Cerrar", "cerrar"))
-        self.avisos.mostrar_mensaje(titulo, texto, botones, COLORES["alerta"], 0, False)
+        botones += [("Ver pendientes", "ver_pendientes"), ("Cerrar", "cerrar")]
+        self.avisos.mostrar_mensaje(titulo, pregunta, botones, ZAFIRO_TINTA_ACENTO, 0, False,
+                                    dibujo="luna" if clave == "noche" else "lista",
+                                    hora=f"{ahora:%H:%M}", lista=lista)
         if not self.silencio:
             self.notificador_windows.mensaje(titulo, texto)
             if HABLAR_RECORDATORIOS:
@@ -916,6 +929,46 @@ class Asistente(QObject):
     def _agendar_dia(self, dia: date):
         self._ultimo_plan = self.plan_del_dia(dia)
         self.agendar_plan()
+
+    # ------------------------------------------------------------ pantalla Hoy (v3.27)
+    @staticmethod
+    def saludo_de(ahora: datetime) -> str:
+        parte = "Buenos días" if ahora.hour < 12 else "Buenas tardes" if ahora.hour < 19 else "Buenas noches"
+        return f"{parte}, {NOMBRE_USUARIO}" if NOMBRE_USUARIO else parte
+
+    def subtitulo_de(self, ahora: datetime) -> str:
+        """'jue 17/12 · 14:47 · libre desde 19:05' (o 'libre hasta 23:00' si ya estás libre)."""
+        partes = [f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][ahora.weekday()]} {ahora:%d/%m} · {ahora:%H:%M}"]
+        if self.almacen.horario():
+            libres = self.horas_libres(ahora.date(), ahora)
+            ahora_libre = next(((a, b) for a, b in libres if a <= ahora < b), None)
+            if ahora_libre:
+                partes.append(f"libre hasta {ahora_libre[1]:%H:%M}")
+            elif libres:
+                partes.append(f"libre desde {libres[0][0]:%H:%M}")
+            else:
+                partes.append("sin horas libres hoy")
+        return " · ".join(partes)
+
+    def _mostrar_inicio(self, ahora: datetime | None = None):
+        ahora = ahora or datetime.now()
+        hoy = ahora.date()
+        pomos, minutos = self.almacen.resumen_dia(hoy)
+        if self.estudio.activo:
+            minutos += self.estudio.pomodoro.minutos_enfocados(ahora)
+        falta = self.perfil.meta_estudio - minutos
+        libres = self.horas_libres(hoy, ahora) if self.almacen.horario() else []
+        texto = f"Te faltan {duracion_minutos(max(falta, 0))}."
+        if libres:
+            a, b = libres[0]
+            texto += f" Hueco libre: {a:%H:%M}–{b:%H:%M}."
+        dia = []
+        if self.almacen.horario():
+            items = agenda_del_dia(hoy, self.almacen.horario(), self.almacen.excepciones(hoy), [], libres, frozenset(),
+                                   self.pausas(hoy))
+            dia = resumen_del_dia(items, ahora)
+        self.panel.mostrar_inicio(self.saludo_de(ahora), self.subtitulo_de(ahora), self.almacen.pendientes(), ahora,
+                                  int(minutos), self.perfil.meta_estudio, texto, dia, self.almacen.ids_sugeridas())
 
     def _mostrar_horario(self):
         ahora = datetime.now()
@@ -1642,6 +1695,7 @@ class Asistente(QObject):
         """Actualización completa (incluye la lista de tareas y, si está a la vista, el gráfico)."""
         self.actualizar_estado()
         self.panel.mostrar_tareas(self.almacen.pendientes(), self.almacen.ids_sugeridas())
+        self._mostrar_inicio()
         self._mostrar_horario()
         if self.panel.viendo_calendario:
             self._mostrar_calendario()

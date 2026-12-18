@@ -186,7 +186,9 @@ class TestAsistenteV326(unittest.TestCase):
         self.assertEqual(self.windows, [])                                   # a las 22:00 (una hora antes de dormir)
         self.a._repasar_pendientes(a_las(22, 1))
         self.assertEqual(self.a.burbuja.cabecera.text(), "Antes de dormir")
-        self.assertIn("1 vencida: Pagar la luz", self.a.burbuja.titulo.text())
+        # v3.27: la pregunta como título y las tareas en una lista para marcar
+        self.assertEqual(self.a.burbuja.titulo.text(), "¿Cierras alguna antes de dormir o la pasamos a mañana?")
+        self.assertEqual([e.text() for _, _, e in self.a.burbuja.filas_lista], ["Pagar la luz"])
         self.app.processEvents()
         self.assertIn("Vencidas a mañana", self.botones())
         guardado = json.loads(self.a.almacen.leer_ajuste("revision_avisada"))

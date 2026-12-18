@@ -1,4 +1,4 @@
-# Lancelot — asistente de escritorio · v3.26
+# Lancelot — asistente de escritorio · v3.27
 
 Una carita flotante en tu escritorio que te recuerda tus pendientes y te acompaña a estudiar.
 Escribes "mañana 8pm pagar la luz" y a esa hora la cara se pone en alerta,
@@ -9,6 +9,20 @@ te muestra una burbuja y Windows lanza una notificación.
   Anotas tareas escribiendo como en la laptop y te llegan **notificaciones aunque la laptop esté apagada**,
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
+
+## Novedades v3.27: panel y burbujas rediseñados
+- **Barra lateral** con icono y texto (Hoy, Tareas, Calendario, Horario, Estudio, Perfil) en lugar de las pestañas.
+- **Pantalla Hoy** al abrir: *Lo siguiente* (con cuenta regresiva, Hecho y Posponer), *Pendientes* (con su
+  etiqueta «Vencida» y un círculo para marcarlas), *Estudio hoy* (barra hacia tu meta y el próximo hueco libre),
+  *Tu día* (trabajo, rutina, descanso y horas libres que quedan) y el lugar de los *Hábitos* (llegan en la v3.28).
+- **Arriba, siempre**: el saludo («Buenas tardes, Miguel · jue 17/12 · libre desde 19:05») y el campo de comando
+  en píldora con el micrófono. Fecha, repetición y tipo aparecen solo mientras escribes una tarea.
+- **Burbujas nuevas**: icono y etiqueta que dicen qué pasa («Es la hora», «Sigue pendiente», «Última vez que te
+  insisto»), rayitas de insistencia («aviso 2 de 3») y botones en píldora. El repaso de la noche es una **lista
+  que se marca ahí mismo**.
+- Ventana angosta: las columnas y la cabecera se apilan. El selector de fecha dice «vie», no «Fri».
+- Solo cambia la laptop: el celular y el servidor siguen igual (no hace falta `npm run configurar`).
+- Diseño: lienzo «Lancelot — rediseño 2027» (sistema Zafiro). El modo isla queda para una versión siguiente.
 
 ## Novedades v3.26: Lancelot insiste
 - **Re-avisos**: si una tarea sigue pendiente, vuelve a avisar a los **+10** y **+30 min** (laptop y celular). La

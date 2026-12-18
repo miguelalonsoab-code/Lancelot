@@ -8,7 +8,14 @@ El cuadro de texto entiende dos cosas:
 Primero se revisa si es comando; si no, se interpreta como tarea (o evento: el selector Tarea/Evento
 muestra lo que entendió y se puede cambiar).
 
-Pestañas:
+v3.27 (rediseño, lienzo «Lancelot — rediseño 2027»): a la izquierda una barra con icono y texto (Hoy, Tareas,
+Calendario, Horario, Estudio, Perfil) en lugar de la fila de pestañas; arriba el saludo y el campo de comando, que se
+ve desde cualquier sección; al abrir, la pantalla Hoy (interfaz/hoy.py). Por dentro las secciones siguen siendo las
+pestañas de un QTabWidget (con su barra escondida), así los índices de siempre (0 Tareas … 4 Calendario) no cambian;
+Hoy es el 5.
+
+Secciones:
+  - Hoy:     lo siguiente, pendientes, hábitos, estudio y tu día (v3.27).
   - Tareas:  arriba TAREAS VENCIDAS (siempre a la vista, con ↻ para reprogramar), luego PRÓXIMOS EVENTOS
              y al final las PRÓXIMAS TAREAS.
   - Estudio: gráfico de los últimos 7 días, con ◀ ▶ para ver semanas anteriores.
@@ -22,12 +29,14 @@ from html import escape
 
 from PySide6.QtCore import QDate, QDateTime, QLocale, QPoint, QSize, Qt, QTime, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QTextCharFormat
-from PySide6.QtWidgets import (QGridLayout, QCalendarWidget, QComboBox, QDateTimeEdit, QFormLayout, QFrame, QHBoxLayout, QLabel,
-                               QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QSpinBox, QTabWidget,
-                               QTimeEdit, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QGridLayout, QCalendarWidget, QComboBox, QDateTimeEdit, QFormLayout, QFrame,
+                               QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea,
+                               QSpinBox,
+                               QTabWidget, QTimeEdit, QToolButton, QVBoxLayout, QWidget)
 
 from config import ATAJO_HABLAR, COLORES, VERSION, HORA_POR_DEFECTO, NOMBRE_ASISTENTE, NOMBRES_MODO
 from interfaz.grafico import GraficoSemana
+from interfaz.hoy import Avatar, PantallaHoy
 from interfaz.iconos import icono, icono_dos_estados, pixmap
 from interfaz.tema import ZAFIRO, familia
 from interfaz.semana_cal import SemanaCalendario
@@ -95,6 +104,21 @@ ESTILO = f"""
 /* Tema Zafiro del sistema de diseño (v3.24): ver interfaz/tema.py. Una acción primaria por pantalla (#agregar). */
 QWidget {{ background: {Z['fondo']}; color: {Z['tinta']}; font-family: {familia()}; font-size: 13px; }}
 #titulo {{ font-size: 24px; font-weight: 700; letter-spacing: -0.2px; }}
+#subtitulo {{ color: {Z['tinta_suave']}; font-family: {familia(False)}; font-size: 13px; }}
+/* v3.27: barra lateral, campo de comando en píldora y botones redondos */
+#rail {{ background: {Z['superficie']}; border-right: 1px solid {Z['linea']}; }}
+#rail QToolButton {{ background: transparent; color: {Z['tinta_suave']}; border: none; border-radius: 14px;
+                    padding: 6px 2px; font-size: 11px; font-weight: 600; }}
+#rail QToolButton:hover {{ background: {Z['superficie_alta']}; color: {Z['tinta']}; }}
+#rail QToolButton:checked {{ background: {Z['acento_suave']}; color: {Z['tinta']}; }}
+#rail QLabel {{ background: transparent; }}
+#version {{ color: {Z['tinta_suave']}; font-family: {familia(False)}; font-size: 10px; }}
+QLineEdit#comando {{ border-radius: 25px; padding: 0 16px 0 20px; min-height: 48px; font-size: 14px; }}
+#hablar {{ background: {Z['acento']}; border: none; border-radius: 19px; padding: 0; }}
+#hablar:hover {{ background: {Z['acento_tinta']}; }}
+#redondo {{ border-radius: 20px; padding: 0; }}
+#redondo:checked {{ background: {Z['acento_suave']}; border-color: {Z['acento']}; }}
+#pastilla {{ border-radius: 20px; padding: 0 16px; min-height: 38px; }}
 #vista {{ color: {Z['tinta_suave']}; font-size: 12px; }}
 #vista[error="true"] {{ color: {Z['peligro']}; }}
 #vista[comando="true"] {{ color: {Z['acento_tinta']}; }}
@@ -111,7 +135,7 @@ QPushButton {{ background: transparent; color: {Z['tinta']}; border: 1px solid {
               padding: 6px 14px; font-weight: 600; }}
 QPushButton:hover {{ background: {Z['superficie_alta']}; }}
 QPushButton:checked {{ background: {Z['acento_suave']}; color: {Z['acento_tinta']}; }}
-#agregar {{ background: {Z['acento']}; color: {Z['sobre_acento']}; border: none; font-weight: 700; }}
+#agregar {{ background: {Z['acento']}; color: {Z['sobre_acento']}; border: 1px solid {Z['acento']}; font-weight: 700; }}
 #agregar:hover {{ background: {Z['acento_tinta']}; }}
 #agregar[editando="true"] {{ background: {Z['exito']}; color: {Z['sobre_acento']}; }}
 #icono {{ padding: 6px; border-radius: 16px; min-width: 20px; }}
@@ -179,6 +203,20 @@ QScrollBar::sub-page:vertical {{ background: none; height: 0; }}
 """
 
 
+SECCIONES = [("Hoy", "casa"), ("Tareas", "lista"), ("Calendario", "calendario"), ("Horario", "reloj"),
+             ("Estudio", "libro"), ("Perfil", "usuario")]                 # v3.27: la barra lateral, en este orden
+INDICE = {"Tareas": 0, "Estudio": 1, "Horario": 2, "Perfil": 3, "Calendario": 4, "Hoy": 5}   # pestañas por dentro
+
+
+def _con_desplazamiento(pagina: QWidget) -> QScrollArea:
+    """v3.27: con el saludo y el campo de comando arriba queda menos alto; si no entra, la sección se desplaza
+    (antes, la semana del calendario se aplastaba y la leyenda quedaba encima)."""
+    area = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    area.setWidget(pagina)
+    return area
+
+
 def _boton_icono(nombre: str, ayuda: str, color: str | None = None) -> QPushButton:
     """Botón chico solo con icono (v3.24: antes ✎ ✓ ✕ ↻). El nombre accesible y la ayuda dicen qué hace."""
     b = QPushButton("", objectName="mini", cursor=Qt.PointingHandCursor, toolTip=ayuda)
@@ -244,11 +282,13 @@ class Panel(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"Mis tareas · {NOMBRE_ASISTENTE} {VERSION}")
+        self.setWindowTitle(f"{NOMBRE_ASISTENTE} {VERSION}")
         self.setStyleSheet(ESTILO)
-        self.resize(520, 660)
+        self.resize(780, 700)
+        self.setMinimumSize(440, 520)
 
-        titulo = QLabel("Mis tareas", objectName="titulo")
+        self.saludo = QLabel("Hola", objectName="titulo")                  # v3.27: «Buenas tardes, Miguel»
+        self.subtitulo = QLabel(objectName="subtitulo")                     # «jue 17/12 · 14:47 · libre desde 19:05»
 
         # --- Barra de modos
         self.b_estudio = QPushButton(f"{NOMBRES_MODO['estudio']}", checkable=True,
@@ -263,20 +303,41 @@ class Panel(QWidget):
                                      toolTip=f"Escuchar siempre, esperando que digas «{NOMBRE_ASISTENTE}»")
         self.b_escucha.clicked.connect(
             lambda marcado: self.comando_pedido.emit(Comando("escucha_on" if marcado else "escucha_off")))
-        b_hablar = QPushButton("", objectName="icono", cursor=Qt.PointingHandCursor,
+        b_hablar = QPushButton("", objectName="hablar", cursor=Qt.PointingHandCursor,
                                toolTip=f"Hablarle ahora (igual que {ATAJO_HABLAR})")
         b_hablar.setAccessibleName("Hablarle ahora")
+        b_hablar.setFixedSize(38, 38)
+        self.b_hablar = b_hablar
+        b_hablar.setIcon(icono("microfono", ZAFIRO["sobre_acento"], 18))
         # v3.24: iconos de línea en vez de emoji (el texto dice qué hace; el icono solo ayuda a reconocerlo)
         for boton, nombre_icono in ((self.b_estudio, "libro"), (self.b_silencio, "campana_off"),
-                                    (self.b_escucha, "oreja"), (b_hablar, "microfono")):
+                                    (self.b_escucha, "oreja")):
             boton.setIcon(icono_dos_estados(nombre_icono, ZAFIRO["tinta_suave"], ZAFIRO["acento_tinta"], 16))
         b_hablar.clicked.connect(self.hablar_pedido.emit)
-        fila_modos = QHBoxLayout()
-        fila_modos.addWidget(self.b_estudio)
-        fila_modos.addWidget(self.b_silencio)
-        fila_modos.addWidget(self.b_escucha)
-        fila_modos.addStretch()
-        fila_modos.addWidget(b_hablar)
+        # v3.27: silencio y escucha, redondos con solo el icono (el nombre va en la ayuda y para el lector de pantalla)
+        for boton, nombre in ((self.b_silencio, NOMBRES_MODO["silencio"]), (self.b_escucha, "Escucha por voz")):
+            boton.setAccessibleName(nombre)
+            boton.setToolTip(boton.toolTip() or nombre)
+            boton.setText("")
+            boton.setObjectName("redondo")
+            boton.setFixedSize(40, 40)
+        self.b_estudio.setObjectName("pastilla")
+        # Saludo a la izquierda y botones a la derecha; con la ventana angosta, los botones bajan (resizeEvent)
+        self.cabecera = QBoxLayout(QBoxLayout.LeftToRight)
+        self.cabecera.setSpacing(10)
+        cabecera_textos = QVBoxLayout()
+        cabecera_textos.setSpacing(2)
+        cabecera_textos.addWidget(self.saludo)
+        cabecera_textos.addWidget(self.subtitulo)
+        self.cabecera.addLayout(cabecera_textos, 1)
+        botones_modo = QHBoxLayout()
+        botones_modo.setSpacing(8)
+        botones_modo.addWidget(self.b_escucha)
+        botones_modo.addWidget(self.b_silencio)
+        botones_modo.addWidget(self.b_estudio)
+        botones_modo.addStretch()
+        self.cabecera.addLayout(botones_modo)
+        fila_modos = self.cabecera
         self.voz = QLabel(objectName="voz", wordWrap=True)
         self.nube = QLabel(objectName="nube", wordWrap=True)
         self.nube.hide()                                  # solo si la sincronización está configurada
@@ -303,13 +364,16 @@ class Panel(QWidget):
         self.hoy = QLabel(objectName="hoy")
 
         # --- Entrada de tareas / comandos
-        self.entrada = QLineEdit(placeholderText="Tarea o comando: «mañana 8pm pagar la luz», «modo estudio»")
+        self.entrada = QLineEdit(objectName="comando",
+                                 placeholderText=f"Escribe o di «{NOMBRE_ASISTENTE}»: «mañana 8pm pagar la luz»")
+        self.entrada.setAccessibleName("Tarea o comando")
         self.entrada.textChanged.connect(self._al_escribir)
         self.entrada.returnPressed.connect(self._al_enviar)
         self.vista = QLabel(objectName="vista", wordWrap=True)
 
         self.selector_fecha = QDateTimeEdit(calendarPopup=True)
         self.selector_fecha.setDisplayFormat("ddd dd/MM/yyyy  HH:mm")
+        self.selector_fecha.setLocale(QLocale(QLocale.Spanish, QLocale.Peru))   # v3.27: «jue», no «Thu»
         self.selector_repeticion = QComboBox()
         for clave, texto in REPETICIONES.items():
             self.selector_repeticion.addItem(texto, clave)
@@ -329,6 +393,17 @@ class Panel(QWidget):
         fila_opciones.addWidget(self.selector_tipo)
         fila_opciones.addWidget(self.boton_enviar)
         fila_opciones.addWidget(self.boton_cancelar)
+        # v3.27: el campo vive arriba (en todas las secciones); fecha, repetición y tipo aparecen solo mientras
+        # escribes una tarea o la editas, para que el panel no abra con un formulario
+        fila_comando = QHBoxLayout()
+        fila_comando.setSpacing(8)
+        fila_comando.addWidget(self.entrada, 1)
+        fila_comando.addWidget(b_hablar, 0, Qt.AlignVCenter)
+        self.opciones = QWidget()
+        capa_opciones = QVBoxLayout(self.opciones)
+        capa_opciones.setContentsMargins(0, 0, 0, 0)
+        capa_opciones.setSpacing(6)
+        capa_opciones.addLayout(fila_opciones)
 
         self.lista = QListWidget()
         self.lista.setSelectionMode(QListWidget.NoSelection)
@@ -338,12 +413,8 @@ class Panel(QWidget):
         # --- Pestaña "Tareas"
         pestana_tareas = QWidget()
         capa_tareas = QVBoxLayout(pestana_tareas)
-        capa_tareas.setContentsMargins(0, 8, 0, 0)
+        capa_tareas.setContentsMargins(0, 4, 0, 0)
         capa_tareas.setSpacing(8)
-        capa_tareas.addWidget(self.entrada)
-        capa_tareas.addWidget(self.vista)
-        capa_tareas.addLayout(fila_opciones)
-        capa_tareas.addSpacing(4)
         capa_tareas.addWidget(self.lista, 1)
         capa_tareas.addWidget(self.pie)
 
@@ -369,6 +440,7 @@ class Panel(QWidget):
         capa_estudio = QVBoxLayout(pestana_estudio)
         capa_estudio.setContentsMargins(0, 10, 0, 0)
         capa_estudio.setSpacing(10)
+        capa_estudio.addWidget(self.hoy)                  # v3.27: el resumen de hoy, aquí (antes iba arriba de todo)
         capa_estudio.addLayout(fila_rango)
         capa_estudio.addWidget(self.grafico)
         capa_estudio.addWidget(self.semana_texto)
@@ -459,7 +531,7 @@ class Panel(QWidget):
                                      "estás libre y te sugiere qué hacer («¿qué hago hoy?»). Marca «○ hoy» o di "
                                      "«ya fui al gimnasio» para que cuente en tu meta de la semana.",
                                      objectName="nota", wordWrap=True))
-        self.pestanas.addTab(pestana_perfil, "Perfil")
+        self.pestanas.addTab(_con_desplazamiento(pestana_perfil), "Perfil")
 
         # --- Pestaña "Calendario" (v3.20): el mes y la agenda del día elegido
         self.calendario = QCalendarWidget()
@@ -528,19 +600,35 @@ class Panel(QWidget):
         capa_cal.addWidget(self.agenda_titulo)
         capa_cal.addWidget(self.lista_agenda, 1)
         capa_cal.addLayout(fila_sug)
-        self.pestanas.addTab(pestana_calendario, "Calendario")
+        self.pestanas.addTab(_con_desplazamiento(pestana_calendario), "Calendario")
+        # --- Hoy (v3.27): índice 5, pero es lo primero de la barra y lo que se ve al abrir
+        self.pantalla_hoy = PantallaHoy()
+        self.pantalla_hoy.completar.connect(self.completar_pedido.emit)
+        self.pantalla_hoy.reprogramar.connect(self._abrir_menu_reprogramar)
+        self.pantalla_hoy.ver_tareas.connect(lambda: self.pestanas.setCurrentIndex(INDICE["Tareas"]))
+        self.pestanas.addTab(self.pantalla_hoy, "Hoy")
+        self.pestanas.tabBar().hide()
         self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
 
-        capa = QVBoxLayout(self)
-        capa.setContentsMargins(18, 16, 18, 12)
-        capa.setSpacing(8)
-        capa.addWidget(titulo)
-        capa.addLayout(fila_modos)
-        capa.addWidget(self.voz)
-        capa.addWidget(self.nube)
-        capa.addWidget(self.tarjeta)
-        capa.addWidget(self.hoy)
-        capa.addWidget(self.pestanas, 1)
+        contenido = QVBoxLayout()
+        contenido.setContentsMargins(24, 20, 24, 14)
+        contenido.setSpacing(10)
+        contenido.addLayout(fila_modos)
+        contenido.addSpacing(4)
+        contenido.addLayout(fila_comando)
+        contenido.addWidget(self.vista)
+        contenido.addWidget(self.opciones)
+        contenido.addWidget(self.voz)
+        contenido.addWidget(self.nube)
+        contenido.addWidget(self.tarjeta)
+        contenido.addSpacing(2)
+        contenido.addWidget(self.pestanas, 1)
+        capa = QHBoxLayout(self)
+        capa.setContentsMargins(0, 0, 0, 0)
+        capa.setSpacing(0)
+        capa.addWidget(self._barra_lateral())
+        capa.addLayout(contenido, 1)
+        self.pestanas.setCurrentIndex(INDICE["Hoy"])
 
         self.hora_aviso_previo = (9, 0)       # la pone el asistente (config.HORA_AVISO_PREVIO)
         # El asistente pone aquí una función (fecha, duración) -> "Trabajo (08:30–17:30)" si se cruza con tu horario
@@ -550,12 +638,55 @@ class Panel(QWidget):
         self._menu_reprogramar: QMenu | None = None
         self._reiniciar_formulario()
 
+    # ---------------------------------------------------------- barra lateral (v3.27)
+    def _barra_lateral(self) -> QFrame:
+        """Icono y texto por sección; la marcada es la que está a la vista."""
+        rail = QFrame(objectName="rail")
+        rail.setFixedWidth(84)
+        capa = QVBoxLayout(rail)
+        capa.setContentsMargins(10, 18, 10, 12)
+        capa.setSpacing(4)
+        self.avatar = Avatar(40)
+        capa.addWidget(self.avatar, 0, Qt.AlignHCenter)
+        capa.addSpacing(14)
+        self.grupo_secciones = QButtonGroup(self)
+        self.grupo_secciones.setExclusive(True)
+        self.botones_seccion: dict[int, QToolButton] = {}
+        for nombre, dibujo in SECCIONES:
+            b = QToolButton(text=nombre, checkable=True, cursor=Qt.PointingHandCursor)
+            b.setIcon(icono_dos_estados(dibujo, ZAFIRO["tinta_suave"], ZAFIRO["tinta"], 20))
+            b.setIconSize(QSize(20, 20))
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setFixedSize(64, 58)
+            b.setAccessibleName(nombre)
+            indice = INDICE[nombre]
+            b.clicked.connect(lambda _=False, i=indice: self.pestanas.setCurrentIndex(i))
+            self.grupo_secciones.addButton(b)
+            self.botones_seccion[indice] = b
+            capa.addWidget(b, 0, Qt.AlignHCenter)
+        capa.addStretch()
+        capa.addWidget(QLabel(f"v{VERSION}", objectName="version"), 0, Qt.AlignHCenter)
+        return rail
+
+    def mostrar_inicio(self, saludo: str, subtitulo: str, pendientes: list[Tarea], ahora: datetime,
+                       minutos_estudio: int, meta: int, texto_estudio: str, dia: list[tuple[str, str, str]],
+                       sugeridas: set[int] = frozenset()):
+        """El saludo de arriba y la pantalla Hoy (los datos los arma el asistente)."""
+        self.saludo.setText(saludo)
+        self.subtitulo.setText(subtitulo)
+        self.pantalla_hoy.mostrar(pendientes, ahora, minutos_estudio, meta, texto_estudio, dia, sugeridas)
+
     # ---------------------------------------------------------------- abrir
     def abrir(self):
         self.show()
         self.raise_()
         self.activateWindow()
         self.entrada.setFocus()
+
+    def resizeEvent(self, e):
+        """v3.27: con la ventana angosta, los botones de modo bajan debajo del saludo para que no se corte."""
+        super().resizeEvent(e)
+        self.cabecera.setDirection(QBoxLayout.TopToBottom if self.width() < 680 else QBoxLayout.LeftToRight)
 
     def closeEvent(self, e):
         e.ignore()          # cerrar el panel solo lo oculta: el asistente sigue en la cara
@@ -577,7 +708,13 @@ class Panel(QWidget):
         self.hoy.setText(texto)
 
     def mostrar_voz(self, texto: str):
-        self.voz.setText(texto)
+        """v3.27: la ayuda de siempre («Pulsa Ctrl+Alt+Espacio…») va en el botón del micrófono; el renglón solo
+        aparece para lo que importa en el momento (cargando la voz, escuchando, un error)."""
+        ayuda = texto.startswith("Pulsa ")
+        self.voz.setText("" if ayuda else texto)
+        self.voz.setVisible(bool(texto) and not ayuda)
+        if ayuda:
+            self.b_hablar.setToolTip(texto)
 
     def mostrar_nube(self, texto: str, error: bool = False):
         self.nube.setVisible(bool(texto))
@@ -597,6 +734,12 @@ class Panel(QWidget):
         self.selector_tipo.setCurrentIndex(0)
         self._tarea_editada = None
         self._mostrar_vista("Escribe una tarea y cuándo, o un comando como «modo estudio 50».")
+        self._ver_opciones(False)
+
+    def _ver_opciones(self, tarea: bool):
+        """v3.27: fecha, repetición y tipo solo mientras escribes (o editas) una tarea; la ayuda solo con texto."""
+        self.opciones.setVisible(tarea or self._editando is not None)
+        self.vista.setVisible(bool(self.entrada.text().strip()) or self._editando is not None)
 
     def empezar_edicion(self, tarea: Tarea):
         """Carga la tarea en el formulario; el botón pasa a decir 'Guardar'."""
@@ -613,6 +756,7 @@ class Panel(QWidget):
         self._mostrar_vista("Editando. Cambia el texto, la fecha o la repetición y pulsa Guardar.",
                             editando=True)
         self.pestanas.setCurrentIndex(0)
+        self._ver_opciones(True)
         self.abrir()
         self.entrada.selectAll()
 
@@ -629,6 +773,7 @@ class Panel(QWidget):
             return
         if not texto.strip():
             self._mostrar_vista("Escribe una tarea y cuándo, o un comando como «modo estudio 50».")
+            self._ver_opciones(False)
             return
         comando = interpretar_comando(texto)
         if comando:
@@ -639,6 +784,7 @@ class Panel(QWidget):
             if comando.minutos:
                 desc += f" con bloques de {comando.minutos} min"
             self._mostrar_vista(f"Comando: {desc} (Enter)", comando=True)
+            self._ver_opciones(False)
             return
         r = interpretar(texto)
         if r.fecha:
@@ -657,6 +803,7 @@ class Panel(QWidget):
         if choque:
             partes.append(f"se cruza con {choque}")
         self._mostrar_vista("Entendí: " + " · ".join(partes), error=bool(choque))
+        self._ver_opciones(True)
 
     def _al_enviar(self):
         texto = self.entrada.text().strip()
@@ -944,6 +1091,8 @@ class Panel(QWidget):
         self.semana_pedida.emit(self.semanas_atras)
 
     def _al_cambiar_pestana(self, indice: int):
+        if indice in self.botones_seccion:
+            self.botones_seccion[indice].setChecked(True)
         if indice == 1:
             self.semana_pedida.emit(self.semanas_atras)
         if indice == 4:
