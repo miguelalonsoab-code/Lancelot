@@ -18,7 +18,8 @@ import { recomendar } from "./comun/recomendador.js";
 const MIN = 60000;
 const vacio = { perfil: { despertar: "06:00", dormir: "23:00", meta_estudio: 0, minutos_para_arrancar: 30,
   descanso_trabajo: 30, descanso_clase: 15 },
-  horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [] };
+  horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [],
+  habitos: [], marcas: {}, habitos_avisados: [] };     // v3.28
 
 /** El contexto de la laptop + lo hecho aquí que todavía no llegó allá. */
 export function combinar(contexto, acciones = []) {
@@ -29,6 +30,8 @@ export function combinar(contexto, acciones = []) {
   let horario = [...c.horario];
   let perfil = { ...c.perfil };
   const sugeridas = new Set(c.sugeridas);
+  let habitos = [...c.habitos];                                              // v3.28
+  const marcas = Object.fromEntries(Object.entries(c.marcas).map(([k, v]) => [k, [...v]]));
   const mismaExc = (x, e) => x.desde === e.desde && x.hasta === e.hasta && x.filtro === e.filtro;
   for (const a of acciones) {                        // en orden: «agregar y después quitar» queda quitado
     if (a.tipo === "quitar_excepcion") excepciones = excepciones.filter((x) => !mismaExc(x, a.datos));
@@ -50,6 +53,15 @@ export function combinar(contexto, acciones = []) {
     if (a.tipo === "actividad" && !actividades.some((x) => normalizar(x.nombre) === normalizar(a.datos.nombre))) {
       actividades.push({ ...a.datos, id: null, pendiente: true });
     }
+    if (a.tipo === "habito" && !habitos.some((x) => normalizar(x.nombre) === normalizar(a.datos.nombre))) {
+      habitos.push({ ...a.datos, id: null, creado: a.datos.creado || null, pendiente: true });   // sin id hasta la laptop
+    }
+    if (a.tipo === "quitar_habito") habitos = habitos.filter((x) => x.id !== a.datos.id);
+    if (a.tipo === "marca_habito") {                   // marcar o desmarcar: se ve al instante
+      const k = String(a.datos.id), dias = new Set(marcas[k] || []);
+      if (a.datos.hecho === false) dias.delete(a.datos.dia); else dias.add(a.datos.dia);
+      if (dias.size) marcas[k] = [...dias].sort(); else delete marcas[k];
+    }
     if (a.tipo === "hecha") {
       const k = String(a.datos.actividad_id);
       hechas[k] = [...new Set([...(hechas[k] || []), a.datos.dia])].sort();
@@ -64,7 +76,7 @@ export function combinar(contexto, acciones = []) {
   }
   excepciones.sort((x, y) => (x.desde < y.desde ? -1 : x.desde > y.desde ? 1 : 0));
   horario.sort((x, y) => Math.min(...x.dias) - Math.min(...y.dias) || (x.inicio < y.inicio ? -1 : x.inicio > y.inicio ? 1 : 0));
-  return { ...c, hechas, excepciones, actividades, horario, perfil, sugeridas, conocido: Boolean(contexto) };
+  return { ...c, hechas, excepciones, actividades, horario, perfil, sugeridas, habitos, marcas, conocido: Boolean(contexto) };
 }
 
 /** Las veces que hiciste cada actividad entre dos días (incluidos): { id: n } y el Set de las de 'dia'. */

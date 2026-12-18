@@ -78,7 +78,7 @@ const ahora = () => ahoraEn("America/Lima");
 test("sin clave no se puede leer nada", async () => {
   assert.equal((await api("/api/tareas", { clave: "otra" })).estado, 401);
   const estado = await api("/api/estado", { clave: "" });
-  assert.deepEqual(estado.datos, { ok: true, version: "2.0", configurado: true });
+  assert.deepEqual(estado.datos, { ok: true, version: "2.1", configurado: true });
 });
 
 test("agregar con texto libre, preguntar lo que falta y listar", async () => {
@@ -650,4 +650,56 @@ test("v3.26: insiste con lo pendiente (+10, +30 con «Mañana»), calla en el tr
   assert.match(repasos[0].datos.cuerpo, /¿Cierras alguna antes de dormir o la pasamos a mañana\?$/);
   await reloj();
   assert.equal(recibidas.filter((x) => x.datos.tipo === "revision").length, 1, "una vez por día");
+});
+
+test("v3.28: hábitos — acciones validadas, aviso a su hora una vez (no si la laptop ya avisó) y «✓ Hecho»", async (t) => {
+  const sync = (cuerpo) => api("/api/sync", { metodo: "POST", cuerpo });
+  const now = ahora();
+  const minuto = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (minuto < 10 || minuto > 23 * 60 + 50) return t.skip("cerca de medianoche el día cambia en medio de la prueba");
+  const dos = (n) => String(n).padStart(2, "0");
+  const hm = (f) => `${dos(f.getUTCHours())}:${dos(f.getUTCMinutes())}`;
+  const hoy = aTexto(now).slice(0, 10);
+
+  // Acciones del celular: válidas e inválidas
+  const nuevo = await api("/api/acciones", { metodo: "POST", cuerpo: { tipo: "habito", datos: { nombre: " Desayunar ", dias: [4, 0, 0], hora: "06:15" } } });
+  assert.equal(nuevo.estado, 201);
+  assert.deepEqual(nuevo.datos.accion.datos, { nombre: "Desayunar", dias: [0, 4], hora: "06:15" });
+  for (const mala of [{ tipo: "habito", datos: { nombre: "", dias: [0], hora: null } },
+    { tipo: "habito", datos: { nombre: "Leer", dias: [], hora: null } },
+    { tipo: "habito", datos: { nombre: "Leer", dias: [7], hora: null } },
+    { tipo: "habito", datos: { nombre: "Leer", dias: [0], hora: "25:00" } },
+    { tipo: "quitar_habito", datos: { id: "3" } },
+    { tipo: "marca_habito", datos: { id: 3, dia: "ayer" } },
+    { tipo: "marca_habito", datos: { id: 3, dia: hoy, hecho: "si" } }]) {
+    assert.equal((await api("/api/acciones", { metodo: "POST", cuerpo: mala })).estado, 400, JSON.stringify(mala));
+  }
+
+  const base = { version: 1, perfil: { despertar: "00:00", dormir: "23:59", meta_estudio: 0, minutos_para_arrancar: 0,
+    descanso_trabajo: 0, avisar_huecos: false, avisar_despertar: false, insistir: false, avisar_revision: false },
+    horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [],
+    habitos: [{ id: 7, nombre: "Lavarme los dientes", dias: [0, 1, 2, 3, 4, 5, 6], hora: hm(sumarMinutos(now, -6)), creado: "2026-01-01" },
+              { id: 8, nombre: "Desayunar", dias: [0, 1, 2, 3, 4, 5, 6], hora: hm(sumarMinutos(now, -6)), creado: "2026-01-01" }],
+    marcas: { 8: [hoy] } };                                        // el desayuno ya lo marcaste: no se pregunta
+  await sync({ desde: 0, cambios: [], contexto: { ...base, habitos_avisados: [`7:${hoy}`] } });
+  await suscribir();
+  recibidas = [];
+  await reloj();
+  assert.equal(recibidas.filter((n) => n.datos.tipo === "habito").length, 0, "la laptop ya lo preguntó");
+  await sync({ desde: 0, cambios: [], contexto: base });
+  await reloj();
+  const avisos = recibidas.filter((n) => n.datos.tipo === "habito");
+  assert.equal(avisos.length, 1);
+  assert.deepEqual([avisos[0].datos.titulo, avisos[0].datos.cuerpo], ["Lavarme los dientes", "¿Ya te lavaste los dientes?"]);
+  await reloj();
+  assert.equal(recibidas.filter((n) => n.datos.tipo === "habito").length, 1, "una vez por día");
+
+  // El botón «✓ Hecho» de la notificación deja una acción para la laptop
+  const n = avisos[0].datos;
+  const boton = (firma) => fetch(BASE + "/api/accion", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: n.id, fecha: n.fecha, accion: "habito", firma, nombre: n.nombre }) });
+  assert.equal((await boton("x".repeat(43))).status, 403);
+  assert.equal((await (await boton(n.firmas.habito)).json()).mensaje, "✓ Lavarme los dientes");
+  const { acciones } = (await api("/api/contexto")).datos;
+  assert.deepEqual(acciones.at(-1).datos, { id: 7, dia: hoy, hecho: true });
 });

@@ -150,3 +150,27 @@ for (const c of horario.resumenes) {
   test(`resumen de pendientes · ${c.momento} ${c.ahora}`, () =>
     assert.deepEqual(resumenPendientes(c.tareas, f(c.ahora), c.momento), c.resultado));
 }
+
+// v3.28: hábitos (interpretar, escena, racha con comodín, semana, avisos, buscar): lo mismo que nucleo/habitos.py
+import { avisosPendientes, buscarHabito, inferirEscena, interpretarHabito, racha as rachaHabito, semana as semanaHabito }
+  from "../publico/comun/habitos.js";
+for (const c of horario.habitos_textos) {
+  test(`hábito por texto · ${c.texto}`, () => assert.deepEqual(interpretarHabito(c.texto), c.resultado));
+}
+test("hábitos · escena de cada nombre", () => {
+  for (const [nombre, escena] of Object.entries(horario.habitos_escenas)) assert.equal(inferirEscena(nombre), escena, nombre);
+});
+for (const c of horario.habitos_rachas) {
+  test(`hábito · racha ${c.habito.nombre} hoy ${c.hoy} [${c.hechos.length} marcas]`, () => {
+    const hechos = new Set(c.hechos), hoy = deIsoDia(c.hoy);
+    assert.equal(rachaHabito(c.habito, hechos, hoy), c.racha);
+    assert.deepEqual(semanaHabito(c.habito, hechos, hoy).map((s) => s.estado), c.semana);
+  });
+}
+for (const c of horario.habitos_avisos) {
+  test(`hábitos · aviso a las ${c.ahora}`, () =>
+    assert.deepEqual(avisosPendientes(c.habitos, c.marcas, f(c.ahora), new Set(c.avisados)).map((h) => h.id), c.resultado));
+}
+for (const c of horario.habitos_buscar) {
+  test(`hábitos · buscar «${c.texto}»`, () => assert.equal(buscarHabito(c.texto, horario.habitos_todos)?.nombre ?? null, c.resultado));
+}

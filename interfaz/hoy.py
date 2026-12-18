@@ -48,6 +48,14 @@ ESTILO = f"""
 #marcar:hover {{ border-color: {Z['exito']}; background: {Z['superficie_alta']}; }}
 #ver_todo {{ border: none; background: transparent; color: {Z['acento_tinta']}; font-size: 12px; padding: 2px 4px; }}
 #ver_todo:hover {{ color: {Z['tinta']}; }}
+#dia_habito {{ border-radius: 13px; font-size: 11px; font-weight: 700; padding: 0; min-width: 26px; max-width: 26px;
+               min-height: 26px; max-height: 26px; border: 1.5px solid {Z['linea_fuerte']}; color: {Z['tinta_suave']};
+               background: transparent; }}
+#dia_habito[estado="hecho"] {{ background: {Z['acento']}; border-color: {Z['acento']}; color: {Z['sobre_acento']}; }}
+#dia_habito[estado="hoy"] {{ border: 2px dashed {Z['acento']}; color: {Z['tinta']}; }}
+#dia_habito[estado="futuro"], #dia_habito[estado="no_toca"] {{ border: 1px solid {Z['linea']}; color: {Z['tinta_suave']}; }}
+#dia_habito[estado="no_toca"] {{ color: {Z['linea_fuerte']}; }}
+QPushButton#dia_habito:hover {{ border-color: {Z['acento_tinta']}; }}
 #mono {{ font-family: {familia(False)}; font-size: 12px; color: {Z['tinta_suave']}; }}
 #mono_claro {{ font-family: {familia(False)}; font-size: 12px; color: {Z['tinta']}; }}
 #exito {{ font-family: {familia(False)}; font-size: 12px; color: {Z['exito']}; }}
@@ -129,6 +137,8 @@ def describir_cuenta(fecha: datetime, ahora: datetime) -> str:
 
 class PantallaHoy(QScrollArea):
     completar = Signal(int)
+    marcar_habito = Signal(int)            # v3.28: el círculo de hoy de un hábito (marca o desmarca)
+    nuevo_habito = Signal()                # «+ Nuevo hábito»
     reprogramar = Signal(object, object)   # tarea, botón: abre el mismo menú de la sección Tareas («En 1 hora»…)
     ver_tareas = Signal()
 
@@ -191,12 +201,20 @@ class PantallaHoy(QScrollArea):
         c.addStretch()
         izquierda.addWidget(tarjeta, 1)
 
-        # --- Hábitos (se llenan en la v3.28)
+        # --- Hábitos de hoy (v3.28): una fila por hábito con los 7 días de la semana; el de hoy se marca con clic
         tarjeta, c = _tarjeta()
-        c.addWidget(_sobre("Hábitos de hoy"))
-        self.habitos = QLabel("Muy pronto marcarás aquí tus hábitos: lavarte los dientes, desayunar, dormir "
-                              "temprano… con su racha de la semana.", objectName="texto_suave", wordWrap=True)
-        c.addWidget(self.habitos)
+        cabecera = QHBoxLayout()
+        cabecera.addWidget(_sobre("Hábitos de hoy"))
+        cabecera.addStretch()
+        self.cuenta_habitos = QLabel(objectName="exito")
+        cabecera.addWidget(self.cuenta_habitos)
+        c.addLayout(cabecera)
+        self.capa_habitos = QVBoxLayout()
+        self.capa_habitos.setSpacing(10)
+        c.addLayout(self.capa_habitos)
+        nuevo = QPushButton("+ Nuevo hábito", objectName="ver_todo", cursor=Qt.PointingHandCursor)
+        nuevo.clicked.connect(self.nuevo_habito.emit)
+        c.addWidget(nuevo, 0, Qt.AlignLeft)
         derecha.addWidget(tarjeta)
 
         # --- Estudio hoy
@@ -225,6 +243,7 @@ class PantallaHoy(QScrollArea):
         derecha.addWidget(tarjeta, 1)
 
         self._siguiente: Tarea | None = None
+        self.textos_habitos: list[str] = []
         self.textos: list[str] = []          # lo último que se escribió en las filas (para las pruebas)
 
     # ------------------------------------------------------------------ disposición
@@ -272,7 +291,11 @@ class PantallaHoy(QScrollArea):
         self.estudio_texto.setText(texto_estudio if falta > 0 else "Meta cumplida. Buen trabajo.")
 
         _limpiar(self.capa_dia)
-        for nombre, horas, color in dia or [("Sin horario anotado", "", Z["linea_fuerte"])]:
+        if dia is None:
+            dia = [("Sin horario anotado", "", Z["linea_fuerte"])]
+        elif not dia:
+            dia = [("Nada más por hoy", "", Z["linea_fuerte"])]
+        for nombre, horas, color in dia:
             fila = QHBoxLayout()
             fila.setSpacing(10)
             barra = QFrame()
@@ -284,6 +307,47 @@ class PantallaHoy(QScrollArea):
             fila.addWidget(QLabel(horas, objectName="mono"))
             self.capa_dia.addLayout(fila)
             self.textos.append(f"{nombre} {horas}".strip())
+
+    def mostrar_habitos(self, filas: list[dict]):
+        """
+        v3.28. filas: [{id, nombre, racha: 'racha 4 días', semana: [7 estados], hoy: bool (lo marcaste),
+        toca: bool}]. Solo el círculo de hoy es un botón; los demás días solo se miran.
+        """
+        _limpiar(self.capa_habitos)
+        self.textos_habitos = []
+        tocan = [f for f in filas if f["toca"]]
+        self.cuenta_habitos.setText(f"{sum(1 for f in tocan if f['hoy'])} de {len(tocan)}" if tocan else "")
+        if not filas:
+            vacio = QLabel("Anota uno: «nuevo hábito: lavarme los dientes a las 6». Te lo recuerdo a esa hora y "
+                           "llevo tu racha de la semana.", objectName="texto_suave", wordWrap=True)
+            self.capa_habitos.addWidget(vacio)
+            return
+        for f in filas:
+            fila = QVBoxLayout()
+            fila.setSpacing(5)
+            arriba = QHBoxLayout()
+            nombre = QLabel(f["nombre"], objectName="h_titulo")
+            nombre.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            arriba.addWidget(nombre, 1)
+            arriba.addWidget(QLabel(f["racha"], objectName="mono"))
+            fila.addLayout(arriba)
+            dias = QHBoxLayout()
+            dias.setSpacing(5)
+            for i, (letra, estado) in enumerate(zip("LMXJVSD", f["semana"])):
+                if estado in ("hoy", "hecho") and f["toca"] and i == f.get("indice_hoy", -1):
+                    celda = QPushButton(letra, objectName="dia_habito", cursor=Qt.PointingHandCursor,
+                                        toolTip="Desmarcar" if f["hoy"] else "Marcar como hecho hoy")
+                    celda.setAccessibleName(f"{f['nombre']}: {'hecho hoy, desmarcar' if f['hoy'] else 'marcar hoy'}")
+                    celda.clicked.connect(lambda _=False, i=f["id"]: self.marcar_habito.emit(i))
+                else:
+                    celda = QLabel(letra, objectName="dia_habito", alignment=Qt.AlignCenter)
+                celda.setProperty("estado", estado)
+                dias.addWidget(celda)
+            dias.addStretch()
+            fila.addLayout(dias)
+            self.capa_habitos.addLayout(fila)
+            self.textos_habitos.append(f"{f['nombre']} · {f['racha']} · " + "".join(
+                {"hecho": "●", "hoy": "◌", "falta": "○", "futuro": "·", "no_toca": "-"}[e] for e in f["semana"]))
 
     def _mostrar_siguiente(self, ahora: datetime):
         t = self._siguiente

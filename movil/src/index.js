@@ -23,8 +23,9 @@ import { avisoDespertar } from "../publico/comun/frases.js";
 import { LIMITE_REAVISO, esUltimoReaviso, momentoTranquilo, momentosRevision, reavisoPendiente,
   registroReaviso, resumenPendientes, revisionPendiente } from "../publico/comun/insistencia.js";
 import { accionValida, autorizado, firmarAccion } from "./seguridad.js";
+import { avisosPendientes, claveAviso, textoAviso } from "../publico/comun/habitos.js";
 
-const VERSION_SERVIDOR = "2.0";   // (el archivo principal de un Worker solo puede exportar "default")
+const VERSION_SERVIDOR = "2.1";   // (el archivo principal de un Worker solo puede exportar "default")
 
 export default {
   async fetch(request, env) {
@@ -363,6 +364,28 @@ function validarAccion(a) {
     }
     return { tipo, datos };
   }
+  if (tipo === "habito") {                     // v3.28: hábito nuevo desde el celular
+    const nombre = String(d.nombre ?? "").trim().slice(0, 60);
+    const dias = Array.isArray(d.dias) ? [...new Set(d.dias)] : [];
+    const hora = d.hora ?? null;
+    if (!nombre || !dias.length || dias.some((x) => !Number.isInteger(x) || x < 0 || x > 6) || (hora !== null && !esHora(hora)) ||
+        (d.creado !== undefined && !esDia(d.creado))) {
+      throw new ErrorPedido("Hábito inválido");
+    }
+    const datos = { nombre, dias: dias.sort((x, y) => x - y), hora };
+    if (d.creado !== undefined) datos.creado = d.creado;
+    return { tipo, datos };
+  }
+  if (tipo === "quitar_habito") {
+    if (!Number.isInteger(d.id) || d.id <= 0) throw new ErrorPedido("Acción inválida");
+    return { tipo, datos: { id: d.id } };
+  }
+  if (tipo === "marca_habito") {
+    if (!Number.isInteger(d.id) || d.id <= 0 || !esDia(d.dia) || typeof (d.hecho ?? true) !== "boolean") {
+      throw new ErrorPedido("Acción inválida");
+    }
+    return { tipo, datos: { id: d.id, dia: d.dia, hecho: d.hecho ?? true } };
+  }
   if (tipo === "sugerida") {
     const tarea = String(d.tarea ?? "");
     const actividad = d.actividad_id ?? null;
@@ -393,10 +416,17 @@ function validarCambio(c) {
 
 // ------------------------------------------------------------ notificaciones
 async function accionDeNotificacion({ id, fecha, accion, firma, nombre }, env) {
-  if (!["hecho", "posponer", "manana", "lo_hago", "luego"].includes(accion) || !(await accionValida(env, id, fecha, accion, firma))) {
+  if (!["hecho", "posponer", "manana", "lo_hago", "luego", "habito"].includes(accion) ||
+      !(await accionValida(env, id, fecha, accion, firma))) {
     return json({ error: "Firma inválida" }, 403);
   }
   const almacen = new Almacen(env.DB);
+  if (accion === "habito") {                       // v3.28: «✓ Hecho» del aviso de un hábito (id = hábito, fecha = día)
+    const habito = Number(id);
+    if (!Number.isInteger(habito) || habito <= 0 || !esDia(fecha)) return json({ error: "Acción inválida" }, 400);
+    await almacen.agregarAccion("marca_habito", { id: habito, dia: fecha, hecho: true });
+    return json({ ok: true, mensaje: `✓ ${String(nombre || "Hábito").slice(0, 60)}` });
+  }
   if (accion === "lo_hago" || accion === "luego") return accionDeSugerencia(almacen, env, id, fecha, accion, nombre);
   const tarea = await almacen.obtener(id);
   if (!tarea || tarea.estado !== "pendiente" || tarea.fecha !== fecha) {
@@ -502,6 +532,7 @@ async function avisarVencidas(env) {
   if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await avisarDespertar(env, almacen, ahora, firmas);
   if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await reavisar(env, almacen, ahora, firmas, intentos);
   if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await avisarRevision(env, almacen, ahora, firmas);
+  if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) intentos += await avisarHabitos(env, almacen, ahora, firmas);
   if (puedeAvisar && intentos < MAX_ENVIOS_POR_MINUTO) await avisarHueco(env, almacen, ahora, firmas);
 }
 
@@ -574,6 +605,34 @@ async function avisarRevision(env, almacen, ahora, firmas) {
   if (!resumen) return 0;                                  // nada pendiente: nada de ruido
   const r = await enviarATodos(env, almacen, { tipo: "revision", id: `${hoy}-${clave}`, titulo: resumen[0],
                                                cuerpo: resumen[1] }, firmas);
+  return r.intentos;
+}
+
+// ------------------------------------------------------------ hábitos (v3.28)
+const MINUTOS_GRACIA_HABITO = 5;     // si la laptop ya te lo preguntó (estabas frente a ella), aquí no se repite
+
+/**
+ * A la hora de cada hábito (si no lo marcaste): «¿Ya te lavaste los dientes?» con «✓ Hecho». Uno por minuto y
+ * una vez al día por hábito: lo que ya salió se guarda en el ajuste 'habitos_avisados' y la laptop sube los suyos.
+ * Espera unos minutos para que la laptop, si está prendida, te lo diga primero. Devuelve cuántos envíos intentó.
+ */
+async function avisarHabitos(env, almacen, ahora, firmas) {
+  const base = await almacen.contexto();
+  if (!base?.habitos?.length) return 0;
+  const ctx = combinar(base, await almacen.acciones());
+  const hoy = isoDia(ahora);
+  const propio = await almacen.leerAjuste("habitos_avisados");
+  const deHoy = propio?.dia === hoy && Array.isArray(propio.claves) ? propio.claves : [];
+  const avisados = new Set([...deHoy, ...(Array.isArray(base.habitos_avisados) ? base.habitos_avisados : [])]);
+  const con_id = ctx.habitos.filter((h) => Number.isInteger(h.id));
+  const conGracia = sumarMinutos(ahora, -MINUTOS_GRACIA_HABITO);
+  const [h] = avisosPendientes(con_id, ctx.marcas, ahora, avisados)
+    .filter((x) => conHora(ahora, ...x.hora.split(":").map(Number)) <= conGracia);
+  if (!h) return 0;
+  await almacen.guardarAjuste("habitos_avisados", { dia: hoy, claves: [...deHoy, claveAviso(h, ahora)] });  // un intento
+  const [titulo, cuerpo] = textoAviso(h);
+  const r = await enviarATodos(env, almacen, { tipo: "habito", id: String(h.id), fecha: hoy, titulo, cuerpo,
+    nombre: h.nombre, firmas: { habito: await firmarAccion(env, String(h.id), hoy, "habito") } }, firmas);
   return r.intentos;
 }
 

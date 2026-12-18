@@ -92,6 +92,8 @@ from nucleo.agenda import agenda_del_dia, marcas_del_mes
 from nucleo.recomendador import (NOMBRE_MOMENTO, Plan, Sugerencia, clave, describir_plan, lunes_de, momento_de,
                                  recomendar)
 from nucleo.interprete import describir_faltan, describir_fecha, normalizar, usar_vocabulario
+from nucleo.habitos import (Habito, avisos_pendientes, buscar_habito, clave_aviso, de_hoy, describir_racha,
+                            interpretar_habito, racha, semana, texto_aviso)
 from nucleo.planificador import a_manana, estado_del_dia
 from nucleo.insistencia import (LIMITE_REAVISO, es_ultimo_reaviso, momento_tranquilo, momentos_revision,
                                 reaviso_pendiente, registro_reaviso, resumen_pendientes, revision_pendiente)
@@ -101,6 +103,7 @@ from nucleo.version import Actualizacion, resumen_notas
 from sensores.inactividad import segundos_inactivo
 
 log = logging.getLogger(__name__)
+DIAS_MARCAS_HABITOS = 60         # v3.28: marcas de hábitos que se miran (racha) y que se suben al celular
 MAXIMO_LISTA_REPASO = 4          # v3.27: tareas que el repaso deja marcar en la burbuja
 ZAFIRO_TINTA_ACENTO = ZAFIRO["acento_tinta"]
 
@@ -205,6 +208,9 @@ class Asistente(QObject):
             lambda i, ida, vuelta: self.cambiar_traslado_bloque(i, ida, vuelta))                        # v3.25
         self.panel.actividad_agregar_pedido.connect(lambda texto: self.agregar_actividad(texto))
         self.panel.actividad_borrar_pedido.connect(self.borrar_actividad)
+        self.panel.habito_marcar_pedido.connect(lambda i: self.marcar_habito(i))          # v3.28
+        self.panel.habito_agregar_pedido.connect(lambda texto: self.agregar_habito(texto))
+        self.panel.habito_borrar_pedido.connect(self.borrar_habito)
         self.panel.actividad_hecha_pedido.connect(self.alternar_actividad_hoy)
         self.panel.perfil_pedido.connect(lambda: self.decir_perfil())
         self.panel.hora_aviso_previo = HORA_AVISO_PREVIO
@@ -315,6 +321,7 @@ class Asistente(QObject):
                     log.exception("el canal %s falló al avisar", type(canal).__name__)
         self._reavisar(ahora)                        # v3.26: insistir con lo que sigue pendiente
         self._repasar_pendientes(ahora)
+        self._avisar_habitos(ahora)                   # v3.28: los hábitos con hora
         self._avisar_eventos_proximos(ahora)
         self._sugerir_al_quedar_libre(ahora)
         contadas, descartadas = self.almacen.repasar_sugeridas(ahora.date())
@@ -543,7 +550,9 @@ class Asistente(QObject):
             self.almacen.momentos_a_evitar(hoy - timedelta(days=DIAS_QUE_RECUERDA_RECHAZOS), RECHAZOS_PARA_APRENDER),
             self.almacen.uuids_sugeridas(), self.almacen.leer_ajuste("ultima_sugerencia") or None,
             SUGERENCIAS_EN_CELULAR, AVISO_DESPERTAR_EN_CELULAR, NOMBRE_USUARIO, INSISTIR, REPASO_PENDIENTES,
-            {"dia": hoy.isoformat(), "claves": sorted(self._revisiones_de_hoy(hoy))})
+            {"dia": hoy.isoformat(), "claves": sorted(self._revisiones_de_hoy(hoy))},
+            self.almacen.habitos(), self.almacen.marcas_habitos(hoy - timedelta(days=DIAS_MARCAS_HABITOS), hoy),
+            sorted(self._avisados_habitos(hoy)))
 
     def _extra_para_subir(self) -> dict | None:
         """El contexto (solo si cambió desde la última subida) y qué acciones del celular ya se aplicaron."""
@@ -595,6 +604,18 @@ class Asistente(QObject):
                         self.almacen.agregar_actividad(a)
                         self._recargar_perfil()
                         avisos.append(f"Actividad: {a.describir()}")
+                elif tipo == "habito":                 # v3.28: hábitos desde el celular
+                    h = contexto.habito_de_dict({**d, "id": None, "creado": d.get("creado") or date.today().isoformat()})
+                    if not any(clave(x.nombre) == clave(h.nombre) for x in self.almacen.habitos()):
+                        self.almacen.agregar_habito(h)
+                        avisos.append(f"Hábito: {h.describir()}")
+                elif tipo == "quitar_habito":
+                    quitado = next((x for x in self.almacen.habitos() if x.id == d["id"]), None)
+                    if quitado:
+                        self.almacen.borrar_habito(quitado.id)
+                        avisos.append(f"Quitado el hábito: {quitado.nombre}")
+                elif tipo == "marca_habito":
+                    self.almacen.marcar_habito(d["id"], date.fromisoformat(d["dia"]), bool(d.get("hecho", True)))
                 elif tipo == "quitar_actividad":
                     quitada = next((x for x in self.perfil.actividades if x.id == d["id"]), None)
                     if quitada:
@@ -772,6 +793,147 @@ class Asistente(QObject):
         self.panel.actividad_anotada(True)
         self._recargar_perfil()
         return True
+
+    # ------------------------------------------------------------ hábitos (v3.28)
+    def marcas_recientes(self, hoy: date | None = None) -> dict[int, set[date]]:
+        """Las marcas de los últimos 60 días (alcanza para la racha y para la semana)."""
+        hoy = hoy or date.today()
+        return self.almacen.marcas_habitos(hoy - timedelta(days=DIAS_MARCAS_HABITOS), hoy + timedelta(days=7))
+
+    def filas_habitos(self, hoy: date | None = None) -> list[dict]:
+        """Lo que dibuja la tarjeta de Hoy: los que tocan hoy primero."""
+        hoy = hoy or date.today()
+        marcas = self.marcas_recientes(hoy)
+        filas = []
+        for h in self.almacen.habitos():
+            hechos = marcas.get(h.id, set())
+            filas.append({"id": h.id, "nombre": h.nombre, "racha": describir_racha(racha(h, hechos, hoy)),
+                          "semana": [x["estado"] for x in semana(h, hechos, hoy)], "hoy": hoy in hechos,
+                          "toca": hoy.weekday() in h.dias and hoy >= h.creado, "indice_hoy": hoy.weekday()})
+        return sorted(filas, key=lambda f: not f["toca"])
+
+    def agregar_habito(self, texto: str, por_voz: bool = False) -> Habito | None:
+        h = interpretar_habito(texto)
+        if isinstance(h, str):
+            self.avisos.mostrar_mensaje("Hábitos", h, [], COLORES["pendiente"], 10, False)
+            if por_voz:
+                self.voz.decir("No entendí el hábito. Dime, por ejemplo: nuevo hábito, lavarme los dientes a las seis.")
+            self.panel.habito_anotado(False)
+            return None
+        if any(clave(x.nombre) == clave(h.nombre) for x in self.almacen.habitos()):
+            self._responder("Ya lo tenías", f"«{h.nombre}» ya está en tus hábitos.", None, por_voz)
+            self.panel.habito_anotado(True)
+            return None
+        h = self.almacen.agregar_habito(h)
+        cuando = f"Te lo recuerdo a las {h.hora:%H:%M}." if h.hora else "Márcalo en Hoy cuando lo hagas."
+        self._responder("Nuevo hábito", f"{h.describir()}\n{cuando}", f"Listo, anoté {h.nombre}. {cuando}", por_voz)
+        self.panel.habito_anotado(True)
+        self._cambio_local()
+        self.refrescar()
+        return h
+
+    def borrar_habito(self, id_: int):
+        self.almacen.borrar_habito(id_)
+        self._cambio_local()
+        self.refrescar()
+
+    def borrar_habito_por_texto(self, texto: str, por_voz: bool = False):
+        h = buscar_habito(texto, self.almacen.habitos())
+        if not h:
+            self._habito_no_encontrado(texto, por_voz)
+            return
+        self.borrar_habito(h.id)
+        self._responder("Hábito quitado", h.nombre, f"Quité {h.nombre}.", por_voz)
+
+    def _habito_no_encontrado(self, texto: str, por_voz: bool):
+        nombres = ", ".join(h.nombre for h in self.almacen.habitos())
+        detalle = f"Tus hábitos: {nombres}." if nombres else "Todavía no tienes hábitos: «nuevo hábito: desayunar a las 6»."
+        self._responder("No encontré ese hábito", f"«{texto}» no es uno de tus hábitos. {detalle}\n"
+                        "Si era una tarea, escríbela sin «ya».", "No encontré ese hábito.", por_voz, 10)
+
+    def marcar_habito_por_texto(self, texto: str, por_voz: bool = False):
+        h = buscar_habito(texto, self.almacen.habitos())
+        if not h and self._actividades_que_nombra(texto):     # «ya hice yoga»: era una actividad del perfil
+            self.actividad_hecha(texto, por_voz)
+            return
+        if not h:
+            self._habito_no_encontrado(texto, por_voz)
+            return
+        self.marcar_habito(h.id, hecho=True, por_voz=por_voz)
+
+    def marcar_habito(self, id_: int, dia: date | None = None, hecho: bool | None = None, por_voz: bool = False) -> bool:
+        """
+        Marca (o desmarca: hecho=None alterna) un hábito. Al marcar el de hoy: la cara hace su escena (se cepilla,
+        toma su taza, se duerme…) y Lancelot te dice tu racha; con todos los de hoy cumplidos, festeja.
+        """
+        dia = dia or date.today()
+        h = next((x for x in self.almacen.habitos() if x.id == id_), None)
+        if not h:
+            return False
+        ya = dia in self.marcas_recientes(dia).get(id_, set())
+        hecho = (not ya) if hecho is None else hecho
+        if hecho != ya:
+            self.almacen.marcar_habito(id_, dia, hecho)
+            self._cambio_local()
+        if hecho and dia == date.today():
+            marcas = self.marcas_recientes(dia)
+            n = racha(h, marcas.get(id_, set()), dia)
+            hechos, total = de_hoy(self.almacen.habitos(), marcas, dia)
+            self.cara.mostrar_escena(h.escena)
+            completo = total > 1 and hechos == total
+            cabecera, texto, hablado = (
+                ("Día completo", f"Cumpliste tus {total} hábitos de hoy.\n{h.nombre}: {describir_racha(n)}.",
+                 f"Día completo: cumpliste tus {total} hábitos de hoy.") if completo else
+                ("Hábito hecho", f"{h.nombre}\n{describir_racha(n)} · {hechos} de {total} hoy",
+                 f"Hecho: {h.nombre}. Llevas {n} día{'s' if n != 1 else ''} seguidos."))
+            self.avisos.mostrar_mensaje(cabecera, texto, [], ZAFIRO["exito"],
+                                        8 if completo else 6, False, dibujo="check")
+            if por_voz:
+                self.voz.decir(hablado)
+        self.refrescar()
+        return True
+
+    def decir_habitos(self, por_voz: bool = False):
+        hoy = date.today()
+        filas = self.filas_habitos(hoy)
+        if not filas:
+            self._responder(
+                "Tus hábitos", "Todavía no tienes. Prueba: «nuevo hábito: lavarme los dientes a las 6».", None, por_voz)
+            return
+        hechos = sum(1 for f in filas if f["toca"] and f["hoy"])
+        tocan = sum(1 for f in filas if f["toca"])
+        lineas = [f"{'✓' if f['hoy'] else '○'} {f['nombre']} · {f['racha']}" for f in filas]
+        self._responder(f"Hábitos · {hechos} de {tocan} hoy", "\n".join(lineas),
+                        f"Hoy llevas {hechos} de {tocan} hábitos.", por_voz, 12)
+
+    def _avisados_habitos(self, hoy: date) -> set[str]:
+        r = self.almacen.leer_ajuste("habitos_avisados")
+        try:
+            r = json.loads(r) if r else None
+        except ValueError:
+            r = None
+        return set(r["claves"]) if isinstance(r, dict) and r.get("dia") == hoy.isoformat() else set()
+
+    def _avisar_habitos(self, ahora: datetime):
+        """A la hora de cada hábito, si no lo marcaste: «¿Ya te lavaste los dientes?» con Hecho / Luego."""
+        habitos = self.almacen.habitos()
+        if not habitos or self.avisos.cola:
+            return
+        hoy = ahora.date()
+        avisados = self._avisados_habitos(hoy)
+        for h in avisos_pendientes(habitos, self.marcas_recientes(hoy), ahora, avisados):
+            avisados.add(clave_aviso(h, hoy))
+            self.almacen.guardar_ajuste("habitos_avisados", json.dumps({"dia": hoy.isoformat(), "claves": sorted(avisados)}))
+            self._cambio_local()                     # el celular no lo repite
+            titulo, pregunta = texto_aviso(h)
+            self.avisos.mostrar_mensaje(titulo, pregunta, [("Hecho", f"habito:{h.id}"), ("Luego", "cerrar")],
+                                        ZAFIRO_TINTA_ACENTO, 0, False, dibujo="campana", hora=f"{h.hora:%H:%M}")
+            if not self.silencio:
+                self.notificador_windows.mensaje(titulo, pregunta)
+                if HABLAR_RECORDATORIOS:
+                    self.voz.decir(pregunta)
+            log.info("aviso del hábito %s", h.id)
+            break                                    # uno por minuto: no se encima con otro
 
     def borrar_actividad(self, id_: int):
         self.almacen.borrar_actividad(id_)
@@ -962,13 +1124,14 @@ class Asistente(QObject):
         if libres:
             a, b = libres[0]
             texto += f" Hueco libre: {a:%H:%M}–{b:%H:%M}."
-        dia = []
+        dia = None                                   # None = sin horario anotado; [] = ya terminó el día
         if self.almacen.horario():
             items = agenda_del_dia(hoy, self.almacen.horario(), self.almacen.excepciones(hoy), [], libres, frozenset(),
                                    self.pausas(hoy))
             dia = resumen_del_dia(items, ahora)
         self.panel.mostrar_inicio(self.saludo_de(ahora), self.subtitulo_de(ahora), self.almacen.pendientes(), ahora,
                                   int(minutos), self.perfil.meta_estudio, texto, dia, self.almacen.ids_sugeridas())
+        self.panel.mostrar_habitos(self.almacen.habitos(), self.filas_habitos(hoy))      # v3.28
 
     def _mostrar_horario(self):
         ahora = datetime.now()
@@ -1635,6 +1798,14 @@ class Asistente(QObject):
             self.decir_horario(por_voz)
         elif accion == "sugerir":
             self.sugerir(c.texto, por_voz)
+        elif accion == "habitos":                      # v3.28
+            self.decir_habitos(por_voz)
+        elif accion == "habito_nuevo":
+            self.agregar_habito(c.texto or "", por_voz)
+        elif accion == "habito_borrar":
+            self.borrar_habito_por_texto(c.texto or "", por_voz)
+        elif accion == "habito_hecho":
+            self.marcar_habito_por_texto(c.texto or "", por_voz)
         elif accion == "actividad_hecha":
             self.actividad_hecha(c.texto or "", por_voz)
         elif accion == "posponer_hasta":

@@ -12,6 +12,8 @@ export const ACCIONES_CELULAR = new Set(["agenda", "vencidas", "vencidas_manana"
   "sugerir", "agendar_plan", "actividad_hecha", "excepcion", "excepciones", "libre", "horario_ver",
   // v3.20
   "actividad", "actividades", "borrar_actividad",
+  // v3.28
+  "habitos", "habito_nuevo", "habito_borrar", "habito_hecho",
   // v3.21: horario fijo y perfil
   "horario_agregar", "horario_borrar", "despertar", "dormir", "meta_estudio", "perfil",
   // v3.24
@@ -87,6 +89,13 @@ const REGLAS = [
   [String.raw`^(?:mas tarde|despues|luego|mejor|proponmelo|recuerdamelo)(?: mas tarde)?,? (?:a las?|a eso de las?) (\d{1,2}(?::\d{2})?(?: ?(?:am|pm))?(?: de la (?:manana|tarde|noche))?)$`,
     "posponer_hasta", "texto"],
   ["^(?:ya )?(?:hice|fui (?:a la|al|a)|termine de|complete) (.+)$", "actividad_hecha", "texto"],
+  // v3.28: hábitos
+  ["^(?:mis habitos|habitos|como van mis habitos|como voy con (?:mis |los )?habitos)$", "habitos", null],
+  [String.raw`^(?:nuevo habito|habito nuevo|agrega(?:r)? (?:el |un )?habito|anota (?:el |un )?habito|habito)\s*:?\s+(.+)$`,
+    "habito_nuevo", "original"],
+  ["^(?:borra|borrar|elimina|quita) (?:el )?habito (?:de )?(.+)$", "habito_borrar", "texto"],
+  ["^(?:marca(?:r)?|cumpli|hecho) (?:el )?habito (?:de )?(.+?)(?: como hecho)?$", "habito_hecho", "texto"],
+  ["^ya (?!termine$)(.{3,})$", "habito_hecho", "texto"],
   ["^(?:guarda|guardar|guardame|anota|agrega|aprende|aprendete|recuerda) (?:esta|la|una|mi|esta otra|otra) frase:? (.+)$",
     "guardar_frase", "original"],
   ["^(?:dime una frase|una frase|frase del dia|dame una frase|me (?:dices|das) una frase|motivame|dame animos|necesito animos|dime algo bonito|inspirame)$",

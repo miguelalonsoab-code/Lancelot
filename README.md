@@ -1,4 +1,4 @@
-# Lancelot — asistente de escritorio · v3.27
+# Lancelot — asistente de escritorio · v3.28
 
 Una carita flotante en tu escritorio que te recuerda tus pendientes y te acompaña a estudiar.
 Escribes "mañana 8pm pagar la luz" y a esa hora la cara se pone en alerta,
@@ -9,6 +9,21 @@ te muestra una burbuja y Windows lanza una notificación.
   Anotas tareas escribiendo como en la laptop y te llegan **notificaciones aunque la laptop esté apagada**,
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
+
+## Novedades v3.28: hábitos con racha
+- **Anótalos** escribiendo o por voz: «nuevo hábito: lavarme los dientes a las 6», «hábito: desayunar de lunes a
+  viernes a las 6:15», «nuevo hábito: dormir temprano a las 10:30 pm». La hora es opcional (sin hora no avisa).
+  También en **Perfil → Hábitos** (con su × para quitarlos) y en el celular (**Tu horario y tu perfil**).
+- **Márcalos**: en **Hoy** cada hábito muestra los 7 días de la semana; el círculo de hoy (punteado) se toca para
+  marcarlo o desmarcarlo. También: «ya me lavé los dientes», «ya desayuné», «marca el hábito leer», «mis hábitos».
+  «Ya fui al gimnasio» sigue contando como actividad.
+- **Racha con comodín**: días seguidos cumplidos; se perdona **un día fallado por semana** (lun–dom) y hoy sin marcar
+  todavía no la corta.
+- **Escenas de la cara** al marcarlo: se cepilla los dientes, toma su taza (desayuno/agua), le caen gotitas (cara) o
+  se duerme (dormir). Con todos los de hoy cumplidos: «Día completo».
+- **Aviso a su hora** si no lo marcaste: «¿Ya te lavaste los dientes?» con **Hecho / Luego** (laptop) o **✓ Hecho**
+  (notificación del celular). Una vez al día por hábito; si la laptop ya te lo preguntó, el celular no lo repite.
+- Cambian la laptop, el servidor (2.1) y la app del celular (1.12): hay que correr `npm run configurar`.
 
 ## Novedades v3.27: panel y burbujas rediseñados
 - **Barra lateral** con icono y texto (Hoy, Tareas, Calendario, Horario, Estudio, Perfil) en lugar de las pestañas.

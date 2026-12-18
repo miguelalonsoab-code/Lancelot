@@ -97,6 +97,10 @@ FORMATO = "%Y-%m-%d %H:%M"
 
 # Comandos: frases que NO son tareas (o que sí lo son, cuando el resultado es null)
 COMANDOS = [
+    # v3.28: hábitos
+    "nuevo hábito: lavarme los dientes todos los días a las 6", "Hábito: desayunar", "mis hábitos",
+    "¿Cómo van mis hábitos?", "borra el hábito de leer", "ya me lavé los dientes", "Ya desayuné",
+    "marca el hábito dormir temprano", "ya terminé", "ya fui al gimnasio", "ya me voy a dormir",
     "modo estudio", "modo estudio 50", "a estudiar", "pausa", "seguir", "terminar", "modo silencio",
     "quita el silencio", "resumen", "resumen semanal", "¿Cómo voy esta semana?", "Buenos días", "hola",
     "qué tengo vencido", "pasa las vencidas a mañana", "mueve todas las tareas vencidas para mañana",

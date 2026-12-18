@@ -341,3 +341,22 @@ input[type="time"], input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------ hábitos (v3.28) */
+.habitos .habito-cuenta { font-family: var(--mono); font-size: 12px; color: var(--exito, #47d9ae); }
+.habitos-caja { background: var(--superficie); border: 1px solid var(--linea); border-radius: 16px; padding: 4px 14px; }
+.habito { padding: 10px 0; }
+.habito + .habito { border-top: 1px solid var(--linea); }
+.habito-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.habito-tit { font-weight: 600; font-size: 15px; }
+.habito-racha { font-family: var(--mono); font-size: 12px; color: var(--tinta-suave); white-space: nowrap; }
+.habito-dias { display: flex; gap: 6px; margin-top: 8px; }
+.dia-h { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; padding: 0;
+  font-size: 11px; font-weight: 700; line-height: 1; color: var(--tinta-suave); background: transparent;
+  border: 1.5px solid var(--linea-fuerte); }
+.dia-h[data-estado="hecho"] { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
+.dia-h[data-estado="hoy"] { border: 2px dashed var(--acento); color: var(--tinta); }
+.dia-h[data-estado="futuro"], .dia-h[data-estado="no_toca"] { border: 1px solid var(--linea); }
+.dia-h[data-estado="no_toca"] { color: var(--linea-fuerte); }
+button.dia-h { cursor: pointer; position: relative; }
+button.dia-h::after { content: ""; position: absolute; inset: -7px; }   /* el de hoy: zona de toque de 44 px */

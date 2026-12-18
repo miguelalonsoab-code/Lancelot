@@ -157,5 +157,7 @@ class GestorAvisos:
         }
         if clave in acciones:
             acciones[clave]()
+        elif clave.startswith("habito:"):              # v3.28: «Hecho» del aviso de un hábito
+            self.a.marcar_habito(int(clave.split(":", 1)[1]), hecho=True)
         self.mostrar_siguiente()
         self.a.refrescar()

@@ -1566,6 +1566,116 @@
  ],
  "comandos": [
   {
+   "texto": "nuevo hábito: lavarme los dientes todos los días a las 6",
+   "comando": {
+    "accion": "habito_nuevo",
+    "minutos": null,
+    "texto": "lavarme los dientes todos los días a las 6",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Hábito: desayunar",
+   "comando": {
+    "accion": "habito_nuevo",
+    "minutos": null,
+    "texto": "desayunar",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "mis hábitos",
+   "comando": {
+    "accion": "habitos",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "¿Cómo van mis hábitos?",
+   "comando": {
+    "accion": "habitos",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "borra el hábito de leer",
+   "comando": {
+    "accion": "habito_borrar",
+    "minutos": null,
+    "texto": "leer",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ya me lavé los dientes",
+   "comando": {
+    "accion": "habito_hecho",
+    "minutos": null,
+    "texto": "me lave los dientes",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Ya desayuné",
+   "comando": {
+    "accion": "habito_hecho",
+    "minutos": null,
+    "texto": "desayune",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "marca el hábito dormir temprano",
+   "comando": {
+    "accion": "habito_hecho",
+    "minutos": null,
+    "texto": "dormir temprano",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ya terminé",
+   "comando": {
+    "accion": "terminar",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ya fui al gimnasio",
+   "comando": {
+    "accion": "actividad_hecha",
+    "minutos": null,
+    "texto": "gimnasio",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ya me voy a dormir",
+   "comando": {
+    "accion": "habito_hecho",
+    "minutos": null,
+    "texto": "me voy a dormir",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
    "texto": "modo estudio",
    "comando": {
     "accion": "estudio",
@@ -6059,6 +6169,828 @@
      "Tu día",
      "6 vencidas: Tarea 1, Tarea 2, Tarea 3 y 3 más · 2 para hoy: Estudiar (06:30), Reunión (09:00). ¿Con cuál empiezas?"
     ]
+   }
+  ],
+  "habitos_textos": [
+   {
+    "texto": "lavarme los dientes todos los días a las 6",
+    "resultado": {
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00"
+    }
+   },
+   {
+    "texto": "desayunar de lunes a viernes a las 6:15",
+    "resultado": {
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:15"
+    }
+   },
+   {
+    "texto": "Dormir temprano a las 10:30 pm",
+    "resultado": {
+     "nombre": "Dormir temprano",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "22:30"
+    }
+   },
+   {
+    "texto": "leer 20 minutos los lunes y miércoles",
+    "resultado": {
+     "nombre": "Leer 20 minutos",
+     "dias": [
+      0,
+      2
+     ],
+     "hora": null
+    }
+   },
+   {
+    "texto": "tomar agua",
+    "resultado": {
+     "nombre": "Tomar agua",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": null
+    }
+   },
+   {
+    "texto": "meditar los fines de semana a las 7 de la mañana",
+    "resultado": {
+     "nombre": "Meditar",
+     "dias": [
+      5,
+      6
+     ],
+     "hora": "07:00"
+    }
+   },
+   {
+    "texto": "a las 6",
+    "resultado": "Dime qué hábito: por ejemplo «nuevo hábito: lavarme los dientes a las 6»."
+   },
+   {
+    "texto": "Ir al gimnasio de lunes a viernes a las 7 de la noche",
+    "resultado": {
+     "nombre": "Ir al gimnasio",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "19:00"
+    }
+   }
+  ],
+  "habitos_escenas": {
+   "Lavarme la cara y los dientes": "dientes",
+   "Desayunar": "desayuno",
+   "Dormir temprano": "dormir",
+   "Tomar 2 litros de agua": "agua",
+   "Leer": "leer",
+   "Correr 5 km": "ejercicio",
+   "Meditar": "meditar",
+   "Llamar al banco": "otro",
+   "Ducharme": "cara"
+  },
+  "habitos_rachas": [
+   {
+    "habito": {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 3,
+    "semana": [
+     "hecho",
+     "hecho",
+     "hecho",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 4,
+    "semana": [
+     "hecho",
+     "hecho",
+     "hecho",
+     "hecho",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-13",
+     "2026-12-14",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 5,
+    "semana": [
+     "hecho",
+     "falta",
+     "hecho",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-10",
+     "2026-12-13",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 1,
+    "semana": [
+     "falta",
+     "falta",
+     "hecho",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:15",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-11",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 4,
+    "semana": [
+     "hecho",
+     "hecho",
+     "hecho",
+     "hoy",
+     "futuro",
+     "no_toca",
+     "no_toca"
+    ]
+   },
+   {
+    "habito": {
+     "id": 3,
+     "nombre": "Dormir temprano",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "22:30",
+     "creado": "2026-12-15"
+    },
+    "hechos": [
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 2,
+    "semana": [
+     "no_toca",
+     "hecho",
+     "hecho",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hechos": [],
+    "hoy": "2026-12-17",
+    "racha": 0,
+    "semana": [
+     "falta",
+     "falta",
+     "falta",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:15",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17"
+    ],
+    "hoy": "2026-12-19",
+    "racha": 3,
+    "semana": [
+     "falta",
+     "hecho",
+     "hecho",
+     "hecho",
+     "falta",
+     "no_toca",
+     "no_toca"
+    ]
+   }
+  ],
+  "habitos_avisos": [
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {},
+    "ahora": "2026-12-17 06:00",
+    "avisados": [],
+    "resultado": [
+     1
+    ]
+   },
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {},
+    "ahora": "2026-12-17 06:20",
+    "avisados": [
+     "1:2026-12-17"
+    ],
+    "resultado": [
+     2
+    ]
+   },
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {
+     "1": [
+      "2026-12-17"
+     ]
+    },
+    "ahora": "2026-12-17 06:20",
+    "avisados": [],
+    "resultado": [
+     2
+    ]
+   },
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {},
+    "ahora": "2026-12-17 07:20",
+    "avisados": [],
+    "resultado": []
+   },
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {},
+    "ahora": "2026-12-19 06:20",
+    "avisados": [],
+    "resultado": [
+     1
+    ]
+   },
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {},
+    "ahora": "2026-12-17 22:40",
+    "avisados": [],
+    "resultado": [
+     3
+    ]
+   },
+   {
+    "habitos": [
+     {
+      "id": 1,
+      "nombre": "Lavarme los dientes",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "06:00",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 2,
+      "nombre": "Desayunar",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "hora": "06:15",
+      "creado": "2026-12-01"
+     },
+     {
+      "id": 3,
+      "nombre": "Dormir temprano",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "hora": "22:30",
+      "creado": "2026-12-15"
+     }
+    ],
+    "marcas": {},
+    "ahora": "2026-12-17 05:59",
+    "avisados": [],
+    "resultado": []
+   }
+  ],
+  "habitos_buscar": [
+   {
+    "texto": "ya me lavé los dientes",
+    "resultado": "Lavarme los dientes"
+   },
+   {
+    "texto": "ya desayuné",
+    "resultado": "Desayunar"
+   },
+   {
+    "texto": "marca dormir temprano",
+    "resultado": "Dormir temprano"
+   },
+   {
+    "texto": "ya fui al gimnasio",
+    "resultado": null
+   },
+   {
+    "texto": "listo el desayuno",
+    "resultado": "Desayunar"
+   },
+   {
+    "texto": "ya me fui a dormir",
+    "resultado": "Dormir temprano"
+   }
+  ],
+  "habitos_todos": [
+   {
+    "id": 1,
+    "nombre": "Lavarme los dientes",
+    "dias": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "hora": "06:00",
+    "creado": "2026-12-01"
+   },
+   {
+    "id": 2,
+    "nombre": "Desayunar",
+    "dias": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hora": "06:15",
+    "creado": "2026-12-01"
+   },
+   {
+    "id": 3,
+    "nombre": "Dormir temprano",
+    "dias": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "hora": "22:30",
+    "creado": "2026-12-15"
    }
   ]
  },

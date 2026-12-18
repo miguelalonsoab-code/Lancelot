@@ -14,6 +14,9 @@ Estados (los decide el núcleo, aquí solo se dibujan):
     feliz      -> ojos "^ ^" un par de segundos al completar o agregar una tarea
     dormido    -> ojos cerrados y "z" flotando (de noche, sin pendientes)
 
+Escenas (v3.28), unos segundos al marcar un hábito: «dientes» (un cepillo que va y viene), «desayuno» y «agua»
+(una taza con vapor), «cara» (gotitas), «dormir» (ojos cerrados y «z»); cualquier otro hábito, ojos felices.
+
 Interacción:
     clic izquierdo  -> abre/cierra el panel de tareas
     arrastrar       -> mueve la cara (la posición se guarda)
@@ -34,12 +37,14 @@ from config import COLORES, FPS_ANIMACION, TAMANO_CARA
 
 MARGEN = 14            # espacio transparente alrededor para el brillo del anillo
 DURACION_FELIZ = 2.5   # segundos
+DURACION_ESCENA = 3.5  # v3.28: la animación de un hábito
+ESCENAS_CON_DIBUJO = {"dientes", "desayuno", "agua", "cara", "dormir"}
 
 
 def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: float = 0.0,
                  cierre: float = 0.0, mirada: QPointF = QPointF(0, 0), contador: int = 0,
                  progreso: float | None = None, texto: str | None = None, silencio: bool = False,
-                 microfono: bool = False, hablando: bool = False):
+                 microfono: bool = False, hablando: bool = False, escena: str | None = None):
     """
     Dibuja la cara completa. Es una función suelta (no un método) para poder
     reutilizarla en el ícono de la bandeja y en las pruebas.
@@ -52,6 +57,7 @@ def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: flo
       silencio -> dibuja una campanita tachada arriba
       microfono-> dibuja un micrófono arriba (escucha continua activada)
       hablando -> los ojos rebotan suavecito mientras habla
+      escena   -> v3.28: dibujo de un hábito recién marcado (ver _escena)
     """
     p.setRenderHint(QPainter.Antialiasing)
     color_anillo = QColor(COLORES[estado])
@@ -138,6 +144,10 @@ def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: flo
     if estado == "escuchando":
         _ondas(p, centro + QPointF(0, radio_pantalla * 0.5), t, escala, color_anillo)
 
+    if escena:
+        _escena(p, escena, centro + QPointF(0, radio_pantalla * 0.5), t, escala * 1.7, color_anillo)
+        texto, contador = None, 0                              # la escena ocupa el lugar del número
+
     # 6) Texto inferior: tiempo del pomodoro o contador de tareas de hoy
     if texto is None and contador > 0 and estado not in ("dormido", "feliz", "escuchando"):
         texto = str(contador) if contador < 10 else "9+"
@@ -154,6 +164,49 @@ def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: flo
     for i, dibujar in enumerate(iconos):
         dx = (i - (len(iconos) - 1) / 2) * 16 * escala
         dibujar(p, centro + QPointF(dx, -radio_pantalla * 0.68), escala)
+
+
+def _escena(p, escena: str, c: QPointF, t, escala, color):
+    """v3.28: lo que hace la cara al marcar un hábito, dibujado debajo de los ojos (donde va el número)."""
+    blanco = QColor(COLORES["ojos"])
+    p.save()
+    if escena == "dientes":
+        dx = math.sin(t * 14) * 9 * escala                     # el cepillo va y viene
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(color))
+        p.drawRoundedRect(QRectF(c.x() - 18 * escala + dx, c.y() - 2 * escala, 26 * escala, 4 * escala), 2, 2)
+        p.setBrush(blanco)
+        for i in range(4):                                     # cerdas
+            p.drawRect(QRectF(c.x() + 8 * escala + dx + i * 2.6 * escala, c.y() - 7 * escala, 1.6 * escala, 5 * escala))
+    elif escena in ("desayuno", "agua"):
+        p.setPen(QPen(blanco, 1.8 * escala))
+        p.setBrush(Qt.NoBrush)
+        taza = QRectF(c.x() - 8 * escala, c.y() - 4 * escala, 14 * escala, 11 * escala)
+        p.drawRoundedRect(taza, 2.5 * escala, 2.5 * escala)
+        p.drawArc(QRectF(taza.right() - 2 * escala, taza.top() + 2 * escala, 7 * escala, 6 * escala), 90 * 16, -180 * 16)
+        if escena == "desayuno":                               # vapor que sube
+            for i, x in enumerate((-4, 0, 4)):
+                fase = (t * 1.2 + i * 0.33) % 1.0
+                cv = QColor(blanco)
+                cv.setAlpha(int(200 * (1 - fase)))
+                p.setPen(QPen(cv, 1.4 * escala))
+                y = taza.top() - 3 * escala - fase * 9 * escala
+                p.drawLine(QPointF(c.x() - 1 * escala + x * escala + math.sin(t * 6 + i) * escala, y),
+                           QPointF(c.x() - 1 * escala + x * escala, y + 3 * escala))
+        else:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(color))
+            p.drawRect(QRectF(taza.left() + 1.5 * escala, taza.top() + 4 * escala, taza.width() - 3 * escala,
+                              taza.height() - 5.5 * escala))
+    elif escena == "cara":                                     # gotitas de agua que caen
+        p.setPen(Qt.NoPen)
+        for i, x in enumerate((-10, 0, 10)):
+            fase = (t * 1.5 + i * 0.3) % 1.0
+            cg = QColor(color)
+            cg.setAlpha(int(255 * (1 - fase)))
+            p.setBrush(cg)
+            p.drawEllipse(QPointF(c.x() + x * escala, c.y() - 8 * escala + fase * 14 * escala), 2.2 * escala, 3 * escala)
+    p.restore()
 
 
 def _ondas(p, c: QPointF, t, escala, color):
@@ -274,6 +327,8 @@ class Cara(QWidget):
 
         self.estado_base = "tranquilo"     # el que decide el núcleo
         self.feliz_hasta = 0.0
+        self.escena: str | None = None     # v3.28: hábito recién marcado (ver mostrar_escena)
+        self.escena_hasta = 0.0
         self.contador = 0
         self.progreso: float | None = None # arco de tiempo (modo estudio)
         self.texto: str | None = None      # "18:42", "pausa", etc.
@@ -310,13 +365,25 @@ class Cara(QWidget):
     def estado(self) -> str:
         if self.estado_base == "escuchando":            # escuchar le gana a todo
             return "escuchando"
+        if self.t < self.escena_hasta and self._escena_viva == "dormir":
+            return "dormido"
         return "feliz" if self.t < self.feliz_hasta else self.estado_base
+
+    @property
+    def _escena_viva(self) -> str | None:
+        return self.escena if self.t < self.escena_hasta else None
 
     def set_estado(self, estado: str):
         self.estado_base = estado
 
     def celebrar(self):
         self.feliz_hasta = self.t + DURACION_FELIZ
+
+    def mostrar_escena(self, escena: str, segundos: float = DURACION_ESCENA):
+        """v3.28: la animación de un hábito recién marcado (ojos felices, o dormidos para «dormir»)."""
+        self.escena = escena if escena in ESCENAS_CON_DIBUJO else None
+        self.escena_hasta = self.t + segundos
+        self.feliz_hasta = self.t + segundos
 
     # ------------------------------------------------------------- animación
     def _tick(self):
@@ -370,7 +437,8 @@ class Cara(QWidget):
         p = QPainter(self)
         dibujar_cara(p, QPointF(self.width() / 2, self.height() / 2), TAMANO_CARA / 2,
                      self.estado, self.t, self.cierre, self.mirada, self.contador,
-                     self.progreso, self.texto, self.silencio, self.microfono, self.hablando)
+                     self.progreso, self.texto, self.silencio, self.microfono, self.hablando,
+                     escena=self._escena_viva if self._escena_viva != "dormir" else None)
         p.end()
 
     # ------------------------------------------------------------------ mouse

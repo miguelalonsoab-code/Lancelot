@@ -124,6 +124,14 @@ REGLAS = [
     (r"^(?:mas tarde|despues|luego|mejor|proponmelo|recuerdamelo)(?: mas tarde)?,? (?:a las?|a eso de las?) (\d{1,2}(?::\d{2})?(?: ?(?:am|pm))?(?: de la (?:manana|tarde|noche))?)$",
      "posponer_hasta", "texto"),
     (r"^(?:ya )?(?:hice|fui (?:a la|al|a)|termine de|complete) (.+)$", "actividad_hecha", "texto"),
+    # Hábitos (v3.28): «nuevo hábito: lavarme los dientes a las 6», «ya me lavé los dientes», «mis hábitos»
+    (r"^(?:mis habitos|habitos|como van mis habitos|como voy con (?:mis |los )?habitos)$", "habitos", None),
+    (r"^(?:nuevo habito|habito nuevo|agrega(?:r)? (?:el |un )?habito|anota (?:el |un )?habito|habito)\s*:?\s+(.+)$",
+     "habito_nuevo", "original"),
+    (r"^(?:borra|borrar|elimina|quita) (?:el )?habito (?:de )?(.+)$", "habito_borrar", "texto"),
+    (r"^(?:marca(?:r)?|cumpli|hecho) (?:el )?habito (?:de )?(.+?)(?: como hecho)?$", "habito_hecho", "texto"),
+    # «ya …» que no fue ningún comando de arriba: si nombra un hábito se marca (si no, se avisa; nunca es una tarea)
+    (r"^ya (?!termine$)(.{3,})$", "habito_hecho", "texto"),
     # Frases (v3.10). "guarda esta frase: …" conserva tus mayúsculas y tildes (ver "original")
     (r"^(?:guarda|guardar|guardame|anota|agrega|aprende|aprendete|recuerda) (?:esta|la|una|mi|esta otra|otra) "
      r"frase:? (.+)$", "guardar_frase", "original"),

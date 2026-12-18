@@ -147,3 +147,22 @@ test("v3.25: traslado de ida y vuelta y perfil (rutina, descansos) cambiados des
   const agenda = agendaDelDia(ctx, [], deIsoDia("2026-10-28"), null).find((i) => i.tipo === "bloque");
   assert.equal(agenda.detalle, "Traslado: 45 min antes y 1 h 5 min después");
 });
+
+test("v3.28: combinar suma los hábitos y las marcas del celular al instante", () => {
+  const laptop = { habitos: [{ id: 1, nombre: "Lavarme los dientes", dias: [0, 1, 2, 3, 4, 5, 6], hora: "06:00", creado: "2026-12-01" },
+                             { id: 2, nombre: "Desayunar", dias: [0, 1, 2, 3, 4], hora: null, creado: "2026-12-01" }],
+                   marcas: { 1: ["2026-12-16"] } };
+  const c = combinar(laptop, [
+    { tipo: "marca_habito", datos: { id: 1, dia: "2026-12-17", hecho: true } },
+    { tipo: "marca_habito", datos: { id: 1, dia: "2026-12-16", hecho: false } },     // desmarcar ayer
+    { tipo: "marca_habito", datos: { id: 2, dia: "2026-12-17", hecho: true } },
+    { tipo: "quitar_habito", datos: { id: 2 } },
+    { tipo: "habito", datos: { nombre: "Leer", dias: [5, 6], hora: null } },
+    { tipo: "habito", datos: { nombre: "lavarme los dientes", dias: [0], hora: null } },  // duplicado: no se suma
+  ]);
+  assert.deepEqual(c.habitos.map((h) => [h.nombre, h.id, Boolean(h.pendiente)]),
+    [["Lavarme los dientes", 1, false], ["Leer", null, true]]);
+  assert.deepEqual(c.marcas, { 1: ["2026-12-17"], 2: ["2026-12-17"] });
+  assert.deepEqual(laptop.marcas, { 1: ["2026-12-16"] }, "no toca el contexto original");
+  assert.deepEqual(combinar({}).habitos, []);
+});

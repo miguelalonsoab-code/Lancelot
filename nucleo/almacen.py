@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time as hora, timedelta
 from pathlib import Path
 
+from nucleo.habitos import Habito
 from nucleo.horario import CATEGORIAS, Bloque, Excepcion, inferir_categoria
 from nucleo.perfil import Actividad, Perfil
 from nucleo.planificador import HORA_AVISO_PREVIO, aviso_previo_pendiente, siguiente_ocurrencia
@@ -170,6 +171,22 @@ class Almacen:
                 actividad_id INTEGER NOT NULL,
                 dia          TEXT NOT NULL,            -- 'YYYY-MM-DD'
                 PRIMARY KEY (actividad_id, dia)
+            );
+
+            -- Hábitos (v3.28): "lavarme los dientes todos los días a las 6"
+            CREATE TABLE IF NOT EXISTS habitos (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre  TEXT NOT NULL,
+                dias    TEXT NOT NULL DEFAULT '0123456', -- días de la semana que toca (0 = lunes)
+                hora    TEXT,                          -- 'HH:MM' para recordártelo, o NULL
+                creado  TEXT NOT NULL                  -- 'YYYY-MM-DD': la racha no mira antes
+            );
+
+            -- Días que marcaste un hábito: una fila por hábito y día
+            CREATE TABLE IF NOT EXISTS habitos_marcas (
+                habito_id INTEGER NOT NULL,
+                dia       TEXT NOT NULL,               -- 'YYYY-MM-DD'
+                PRIMARY KEY (habito_id, dia)
             );
 
             -- Sugerencias que rechazaste ("Ahora no", v3.16): para aprender en qué momento no te sirven
@@ -626,6 +643,43 @@ class Almacen:
                                    (id_, dia.isoformat()))
         self.con.commit()
         return cur.rowcount > 0
+
+    # ---------------------------------------------------------------- hábitos (v3.28)
+    def agregar_habito(self, h: Habito) -> Habito:
+        cur = self.con.execute("INSERT INTO habitos (nombre, dias, hora, creado) VALUES (?, ?, ?, ?)",
+                               (h.nombre, "".join(str(d) for d in sorted(h.dias)),
+                                f"{h.hora:%H:%M}" if h.hora else None, h.creado.isoformat()))
+        self.con.commit()
+        return Habito(h.nombre, tuple(sorted(h.dias)), h.hora, h.creado, cur.lastrowid)
+
+    def habitos(self) -> list[Habito]:
+        return [Habito(f["nombre"], tuple(int(c) for c in f["dias"]) or tuple(range(7)),
+                       hora.fromisoformat(f["hora"]) if f["hora"] else None, date.fromisoformat(f["creado"]), f["id"])
+                for f in self.con.execute("SELECT * FROM habitos ORDER BY id").fetchall()]
+
+    def borrar_habito(self, id_: int) -> bool:
+        cur = self.con.execute("DELETE FROM habitos WHERE id = ?", (id_,))
+        self.con.execute("DELETE FROM habitos_marcas WHERE habito_id = ?", (id_,))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    def marcar_habito(self, id_: int, dia: date, hecho: bool = True) -> bool:
+        """Anota (o quita) que cumpliste ese hábito ese día. Devuelve si cambió algo."""
+        if hecho:
+            cur = self.con.execute("INSERT OR IGNORE INTO habitos_marcas (habito_id, dia) "
+                                   "SELECT id, ? FROM habitos WHERE id = ?", (dia.isoformat(), id_))
+        else:
+            cur = self.con.execute("DELETE FROM habitos_marcas WHERE habito_id = ? AND dia = ?", (id_, dia.isoformat()))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    def marcas_habitos(self, desde: date, hasta: date) -> dict[int, set[date]]:
+        """{id de hábito: {días marcados}} entre dos fechas (ambas incluidas)."""
+        salida: dict[int, set[date]] = {}
+        for f in self.con.execute("SELECT habito_id, dia FROM habitos_marcas WHERE dia BETWEEN ? AND ?",
+                                  (desde.isoformat(), hasta.isoformat())):
+            salida.setdefault(f["habito_id"], set()).add(date.fromisoformat(f["dia"]))
+        return salida
 
     def rechazar_sugerencia(self, nombre: str, dia: date, momento: str):
         self.con.execute("INSERT INTO sugerencias_rechazadas (nombre, dia, momento) VALUES (?, ?, ?)",

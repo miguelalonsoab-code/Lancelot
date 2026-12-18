@@ -27,11 +27,13 @@ import { describirActividad, interpretarActividad, leerHora } from "./comun/perf
 import { describirPlan } from "./comun/recomendador.js";
 import { pintarCalendario } from "./calendario.js";
 import { icono } from "./iconos.js";
+import { LETRAS, buscarHabito, deHoy, describirHabito, describirRacha, interpretarHabito, racha, semana as semanaHabito }
+  from "./comun/habitos.js";
 import { actividadesQueNombra, combinar, esSugerida, hechasEntre, horasLibres, planDelDia } from "./contexto.js";
 
 const ZONA = "America/Lima";
 const NOMBRE = "Miguel";
-const VERSION_APP = "1.11";
+const VERSION_APP = "1.12";
 
 const $ = (id) => document.getElementById(id);
 const ahora = () => ahoraEn(ZONA);
@@ -272,6 +274,8 @@ function pintar() {
   if (estado.vista === "calendario") pintarVistaCalendario(now);
   const lista = $("lista");
   lista.replaceChildren();
+  const tarjetaHabitos = habitosDeHoy(now);          // v3.28: arriba de todo, se marcan con un toque
+  if (tarjetaHabitos) lista.append(tarjetaHabitos);
   const grupos = agrupar(estado.tareas, now);
   for (const g of grupos) {
     const vacia = g.tipo === "vencidas" && !g.tareas.length;
@@ -284,6 +288,94 @@ function pintar() {
     lista.append(el("p", { class: "vacio" }, "No tienes nada pendiente. Escribe abajo, por ejemplo: «el viernes a las 3 llamar al banco»."));
   }
   actualizarCara(now);
+}
+
+// ------------------------------------------------------------ hábitos (v3.28)
+/** La tarjeta «Hábitos de hoy»: cada hábito con su racha y sus 7 días; el círculo de hoy marca o desmarca. */
+function habitosDeHoy(now) {
+  const x = ctx();
+  if (!x.habitos.length) return null;
+  const hoy = soloFecha(now), iso = isoDia(hoy);
+  const [hechos, total] = deHoy(x.habitos.filter((h) => h.creado), x.marcas, hoy);
+  const filas = x.habitos.map((h) => {
+    if (!h.creado || h.id == null) {
+      return el("div", { class: "habito" }, el("div", { class: "habito-cabeza" }, el("span", { class: "habito-tit" }, h.nombre),
+        el("span", { class: "habito-racha" }, "esperando a la laptop")));
+    }
+    const dias = new Set(x.marcas[String(h.id)] || []);            // "AAAA-MM-DD" en que lo marcaste
+    const estados = semanaHabito(h, dias, hoy);
+    const hecho = dias.has(iso);
+    return el("div", { class: "habito" },
+      el("div", { class: "habito-cabeza" }, el("span", { class: "habito-tit" }, h.nombre),
+        el("span", { class: "habito-racha" }, describirRacha(racha(h, dias, hoy)))),
+      el("div", { class: "habito-dias" }, estados.map((d, i) => (d.estado === "hoy" || (d.estado === "hecho" && d.dia === iso)
+        ? el("button", { class: "dia-h", "data-estado": d.estado, "aria-pressed": String(hecho),
+          "aria-label": `${h.nombre}: ${hecho ? "hecho hoy, toca para desmarcar" : "marcar como hecho hoy"}`,
+          onclick: () => marcarHabito(h, !hecho) }, LETRAS[i])
+        : el("span", { class: "dia-h", "data-estado": d.estado, "aria-hidden": "true" }, LETRAS[i])))));
+  });
+  return el("section", { class: "grupo habitos", "data-tipo": "habitos" },
+    el("div", { class: "grupo-cabeza" }, el("h3", {}, "Hábitos de hoy"), total ? el("span", { class: "habito-cuenta" }, `${hechos} de ${total}`) : null),
+    el("div", { class: "habitos-caja" }, filas));
+}
+
+async function marcarHabito(h, hecho = true) {
+  const now = ahora(), hoy = soloFecha(now);
+  if (!(await accion("marca_habito", { id: h.id, dia: isoDia(hoy), hecho }))) return;
+  if (hecho) {
+    const x = ctx();
+    const [hechos, total] = deHoy(x.habitos.filter((y) => y.creado), x.marcas, hoy);
+    const n = racha(h, new Set(x.marcas[String(h.id)] || []), hoy);
+    cara.celebrar();
+    decir(total > 1 && hechos === total ? `¡Día completo! Cumpliste tus ${total} hábitos de hoy.`
+      : `Hecho: ${h.nombre} · ${describirRacha(n)} · ${hechos} de ${total} hoy.`);
+  }
+  pintar();
+}
+
+async function agregarHabito(texto) {
+  const h = interpretarHabito(texto);
+  if (typeof h === "string") { decir(h); return false; }
+  if (ctx().habitos.some((y) => normalizarSimple(y.nombre) === normalizarSimple(h.nombre))) {
+    decir(`«${h.nombre}» ya está en tus hábitos.`);
+    return false;
+  }
+  if (!(await accion("habito", h))) return false;
+  cara.celebrar();
+  decir(`Nuevo hábito: ${describirHabito(h)}. ${h.hora ? `Te lo recuerdo a las ${h.hora}.` : "Márcalo aquí cuando lo hagas."}`);
+  pintar();
+  return true;
+}
+
+async function quitarHabito(h) {
+  if (h.id == null) return decir("Ese hábito todavía no llegó a la laptop: espera a que sincronice y quítalo.");
+  if (!(await accion("quitar_habito", { id: h.id }))) return null;
+  decir(`Quité ${h.nombre} de tus hábitos.`);
+  pintar();
+  if (hojaAbierta) mostrarMisCosas();
+  return null;
+}
+
+async function comandoHabito(c) {
+  const x = ctx();
+  if (!x.conocido) return decir(SIN_CONTEXTO);
+  if (c.accion === "habito_nuevo") return agregarHabito(c.original || c.texto || "");
+  const conId = x.habitos.filter((h) => h.id != null);
+  if (c.accion === "habitos") {
+    if (!x.habitos.length) return decir("Todavía no tienes hábitos. Prueba: «nuevo hábito: lavarme los dientes a las 6».");
+    const hoy = isoDia(soloFecha(ahora()));
+    return decir(x.habitos.map((h) => `${(x.marcas[String(h.id)] || []).includes(hoy) ? "✓" : "○"} ${h.nombre}`).join("\n"));
+  }
+  const h = buscarHabito(c.texto || "", conId);
+  if (c.accion === "habito_hecho" && !h && actividadesQueNombra(x, c.texto || "").length) {
+    return comandoDelHorario({ ...c, accion: "actividad_hecha" }, ahora());   // «ya hice yoga»: era una actividad
+  }
+  if (!h) {
+    return decir(`«${c.texto}» no es uno de tus hábitos${conId.length ? ` (${conId.map((y) => y.nombre).join(", ")})` : ""}. ` +
+      "Si era una tarea, escríbela sin «ya».");
+  }
+  if (c.accion === "habito_borrar") return quitarHabito(h);
+  return marcarHabito(h, true);
 }
 
 function fila(t, tipo, now) {
@@ -523,6 +615,7 @@ async function comando(c) {
       : "No tienes tareas vencidas.");
   }
   if (c.accion === "vencidas_manana") return todasAManana();
+  if (["habitos", "habito_nuevo", "habito_borrar", "habito_hecho"].includes(c.accion)) return comandoHabito(c);   // v3.28
   if (["sugerir", "agendar_plan", "actividad_hecha", "excepcion", "excepciones", "libre", "horario_ver",
        "actividad", "actividades", "borrar_actividad", "horario_agregar", "horario_borrar", "despertar", "dormir",
        "meta_estudio", "perfil", "categoria", "traslado", "traslado_vuelta"].includes(c.accion)) {
@@ -742,6 +835,10 @@ function mostrarMisCosas() {
         el("button", { class: "b-secundario", disabled: b.id == null, onclick: () => guardarTraslado(b, leer(ida), leer(vuelta)) },
           "Guardar")));
   };
+  const nuevoHabito = el("input", { type: "text", maxlength: 120, placeholder: "desayunar de lunes a viernes a las 6:15",
+    "aria-label": "Nuevo hábito", enterkeyhint: "done" });
+  const agregarH = async () => { if (nuevoHabito.value.trim() && (await agregarHabito(nuevoHabito.value.trim()))) mostrarMisCosas(); };
+  nuevoHabito.addEventListener("keydown", (e) => { if (e.key === "Enter") agregarH(); });
   const hoy = soloFecha(ahora());
   const [semana] = hechasEntre(x, lunesDe(hoy), hoy);
   const nuevoBloque = el("input", { type: "text", maxlength: 160, placeholder: "martes y jueves de 7 a 10 de la noche clase",
@@ -786,6 +883,12 @@ function mostrarMisCosas() {
       e.pendiente ? "esperando a la laptop" : e.filtro ? "solo ese bloque" : "todo el horario",
       () => quitarExcepcion(e), `Quitar ${e.titulo}`))
       : el("p", { class: "sub" }, "Ninguno. Escribe abajo, por ejemplo: «el viernes no trabajo»."),
+    el("h3", { class: "mi-sec" }, "hábitos"),
+    x.habitos.length ? x.habitos.map((h) => filaQuitar(h.nombre, h.pendiente ? "esperando a la laptop"
+      : describirHabito(h).split(" · ").slice(1).join(" · ") + (h.hora ? "" : " · sin aviso"),
+      h.pendiente ? null : () => quitarHabito(h), `Quitar el hábito ${h.nombre}`))
+      : el("p", { class: "sub" }, "Ninguno todavía."),
+    el("div", { class: "fila" }, nuevoHabito, el("button", { class: "b-secundario", onclick: agregarH }, "Agregar hábito")),
     el("h3", { class: "mi-sec" }, "actividades"),
     x.actividades.map((a) => filaQuitar(describirActividad(a),
       a.pendiente ? "esperando a la laptop" : a.veces_semana ? `esta semana: ${semana[a.id] || 0} de ${a.veces_semana}` : null,

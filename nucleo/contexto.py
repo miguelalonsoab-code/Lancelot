@@ -30,6 +30,7 @@ import hashlib
 import json
 from datetime import date, time
 
+from nucleo.habitos import Habito
 from nucleo.horario import Bloque, Excepcion, inferir_categoria
 from nucleo.perfil import Actividad
 
@@ -64,16 +65,32 @@ def actividad_de_dict(d: dict) -> Actividad:
     return Actividad(d["nombre"], d["minutos"], d.get("veces_semana"), d.get("momento"), d.get("id"))
 
 
+def habito_a_dict(h: Habito) -> dict:
+    """v3.28: {"id": 1, "nombre": "Desayunar", "dias": [0..6], "hora": "06:15" | None, "creado": "2026-12-18"}"""
+    return {"id": h.id, "nombre": h.nombre, "dias": list(h.dias), "hora": f"{h.hora:%H:%M}" if h.hora else None,
+            "creado": h.creado.isoformat()}
+
+
+def habito_de_dict(d: dict) -> Habito:
+    hora = d.get("hora")
+    return Habito(d["nombre"], tuple(d.get("dias") or range(7)),
+                  time.fromisoformat(hora) if hora else None,
+                  date.fromisoformat(d["creado"]) if d.get("creado") else date.today(), d.get("id"))
+
+
 def armar(perfil, minutos_para_arrancar: int, horario: list[Bloque], excepciones: list[Excepcion],
           hechas: dict[int, list[date]], estudio: dict[date, int], evitar: dict[str, set[str]],
           sugeridas: list[str], hueco_avisado: str | None = None, avisar_huecos: bool = True,
           avisar_despertar: bool = True, nombre: str = "", insistir: bool = True,
-          avisar_revision: bool = True, revision_avisada: dict | None = None) -> dict:
+          avisar_revision: bool = True, revision_avisada: dict | None = None, habitos: list[Habito] = (),
+          marcas: dict[int, list[date]] | None = None, habitos_avisados: list[str] = ()) -> dict:
     """
     hueco_avisado: inicio ('AAAA-MM-DD HH:MM') del último hueco libre que la laptop ya te ofreció en la burbuja:
     el servidor no repite ese aviso en el celular. avisar_huecos: SUGERENCIAS_EN_CELULAR de config.py.
     v3.26: insistir / avisar_revision = INSISTIR / REPASO_PENDIENTES de config.py; revision_avisada =
     {"dia": "2026-12-07", "claves": ["manana", "tarde"]}: los repasos que la laptop ya mostró hoy (el celular no los repite).
+    v3.28: habitos y marcas (últimos 60 días, para la racha); habitos_avisados = ['<id>:<día>'] que la laptop ya
+    recordó hoy (el celular no los repite).
     """
     return {
         "version": VERSION_CONTEXTO,
@@ -93,6 +110,9 @@ def armar(perfil, minutos_para_arrancar: int, horario: list[Bloque], excepciones
         "sugeridas": sorted(sugeridas),
         "hueco_avisado": hueco_avisado,
         "revision_avisada": revision_avisada,
+        "habitos": [habito_a_dict(h) for h in habitos],
+        "marcas": {str(i): sorted(d.isoformat() for d in dias) for i, dias in sorted((marcas or {}).items()) if dias},
+        "habitos_avisados": sorted(habitos_avisados),
     }
 
 

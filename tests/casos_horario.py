@@ -200,7 +200,7 @@ def calcular_horario() -> dict:
     horas = [{"texto": t, "para": p, "hora": (lambda h: h and f"{h:%H:%M}")(leer_hora(t, p))} for t, p in HORAS]
     return {"excepciones": excepciones, "huecos": salida_huecos, "choques": choques, "planes": planes,
             "textos": textos, "actividades": actividades, "bloques": bloques, "horas": horas,
-            "categorias": categorias, "iconos": ICONO_CATEGORIA, **calcular_v325(), **calcular_v326()}
+            "categorias": categorias, "iconos": ICONO_CATEGORIA, **calcular_v325(), **calcular_v326(), **calcular_v328()}
 
 
 def _pausas(dia, bloques, excs, despertar, rutina, descansos):
@@ -303,3 +303,59 @@ def calcular_v326() -> dict:
         resumenes.append({"tareas": tareas, "ahora": ahora, "momento": momento, "resultado": list(r) if r else None})
     return {"reavisos": reavisos, "tranquilo": tranquilo, "momentos_revision": momentos,
             "revision_pendiente": pendientes, "resumenes": resumenes}
+
+
+# --------------------------------------------------------------------------- v3.28: hábitos
+HAB_TEXTOS = ["lavarme los dientes todos los días a las 6", "desayunar de lunes a viernes a las 6:15",
+              "Dormir temprano a las 10:30 pm", "leer 20 minutos los lunes y miércoles", "tomar agua",
+              "meditar los fines de semana a las 7 de la mañana", "a las 6", "Ir al gimnasio de lunes a viernes a las 7 de la noche"]
+HAB_ESCENAS = ["Lavarme la cara y los dientes", "Desayunar", "Dormir temprano", "Tomar 2 litros de agua", "Leer",
+               "Correr 5 km", "Meditar", "Llamar al banco", "Ducharme"]
+DIENTES = {"id": 1, "nombre": "Lavarme los dientes", "dias": [0, 1, 2, 3, 4, 5, 6], "hora": "06:00", "creado": "2026-12-01"}
+DESAYUNO = {"id": 2, "nombre": "Desayunar", "dias": [0, 1, 2, 3, 4], "hora": "06:15", "creado": "2026-12-01"}
+DORMIR = {"id": 3, "nombre": "Dormir temprano", "dias": [0, 1, 2, 3, 4, 5, 6], "hora": "22:30", "creado": "2026-12-15"}
+_d = lambda *ds: [f"2026-12-{x:02d}" for x in ds]                                                   # noqa: E731
+HAB_RACHAS = [   # (hábito, días marcados, hoy)
+    (DIENTES, _d(14, 15, 16), "2026-12-17"),                    # hoy todavía no: no corta
+    (DIENTES, _d(14, 15, 16, 17), "2026-12-17"),
+    (DIENTES, _d(10, 11, 13, 14, 16), "2026-12-17"),            # 12 y 15 sin marcar: un comodín en cada semana
+    (DIENTES, _d(10, 13, 16), "2026-12-17"),                    # dos faltas en la misma semana: corta
+    (DESAYUNO, _d(11, 14, 15, 16), "2026-12-17"),               # el fin de semana no toca
+    (DORMIR, _d(15, 16), "2026-12-17"),                         # creado el 15: no mira antes
+    (DIENTES, [], "2026-12-17"),
+    (DESAYUNO, _d(15, 16, 17), "2026-12-19"),                   # sábado: no toca, no corta
+]
+HAB_AVISOS = [   # (marcas, ahora, avisados)
+    ({}, "2026-12-17 06:00", []), ({}, "2026-12-17 06:20", ["1:2026-12-17"]), ({"1": _d(17)}, "2026-12-17 06:20", []),
+    ({}, "2026-12-17 07:20", []), ({}, "2026-12-19 06:20", []), ({}, "2026-12-17 22:40", []), ({}, "2026-12-17 05:59", []),
+]
+HAB_BUSCAR = ["ya me lavé los dientes", "ya desayuné", "marca dormir temprano", "ya fui al gimnasio", "listo el desayuno",
+              "ya me fui a dormir"]
+
+
+def calcular_v328() -> dict:
+    """Hábitos (v3.28): interpretar, escena, racha con comodín, semana, avisos y buscar por texto."""
+    from nucleo.contexto import habito_de_dict
+    from nucleo.habitos import avisos_pendientes, buscar_habito, inferir_escena, interpretar_habito, racha, semana
+    textos = []
+    for t in HAB_TEXTOS:
+        r = interpretar_habito(t)
+        textos.append({"texto": t, "resultado": r if isinstance(r, str) else
+                       {"nombre": r.nombre, "dias": list(r.dias), "hora": f"{r.hora:%H:%M}" if r.hora else None}})
+    rachas = []
+    for h, dias, hoy in HAB_RACHAS:
+        hechos = {date.fromisoformat(x) for x in dias}
+        hb, dia = habito_de_dict(h), date.fromisoformat(hoy)
+        rachas.append({"habito": h, "hechos": dias, "hoy": hoy, "racha": racha(hb, hechos, dia),
+                       "semana": [s["estado"] for s in semana(hb, hechos, dia)]})
+    todos = [DIENTES, DESAYUNO, DORMIR]
+    avisos = []
+    for marcas, ahora, avisados in HAB_AVISOS:
+        m = {int(k): {date.fromisoformat(x) for x in v} for k, v in marcas.items()}
+        avisos.append({"habitos": todos, "marcas": marcas, "ahora": ahora, "avisados": avisados,
+                       "resultado": [h.id for h in avisos_pendientes([habito_de_dict(x) for x in todos], m, _f(ahora),
+                                                                       set(avisados))]})
+    buscar = [{"texto": t, "resultado": (lambda h: h.nombre if h else None)(
+        buscar_habito(t, [habito_de_dict(x) for x in todos]))} for t in HAB_BUSCAR]
+    return {"habitos_textos": textos, "habitos_escenas": {n: inferir_escena(n) for n in HAB_ESCENAS},
+            "habitos_rachas": rachas, "habitos_avisos": avisos, "habitos_buscar": buscar, "habitos_todos": todos}

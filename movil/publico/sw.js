@@ -9,11 +9,11 @@
  *
  * La copia guardada se renueva sola cada vez que abres la app con internet.
  */
-const VERSION = "lancelot-1.11";
+const VERSION = "lancelot-1.12";
 const ARCHIVOS = [
   "/", "/index.html", "/estilos.css", "/app.js", "/cara.js", "/manifest.webmanifest",
   "/comun/fechas.js", "/comun/interprete.js", "/comun/comandos.js", "/comun/planificador.js", "/comun/frases.js",
-  "/comun/horario.js", "/comun/recomendador.js", "/comun/perfil.js", "/contexto.js", "/calendario.js", "/iconos.js", "/comun/silabas.js",
+  "/comun/horario.js", "/comun/habitos.js", "/comun/recomendador.js", "/comun/perfil.js", "/contexto.js", "/calendario.js", "/iconos.js", "/comun/silabas.js",
   "/fuentes/manrope.woff2", "/fuentes/jetbrains-mono.woff2", "/iconos/icono-192.png", "/iconos/insignia-96.png",
 ];
 
@@ -74,6 +74,11 @@ self.addEventListener("push", (e) => {
       actions: [{ action: "hecho", title: "✓ Hecho" },
                 datos.ultimo ? { action: "manana", title: "Mañana" } : { action: "posponer", title: "+10 min" }],
     });
+  } else if (datos.tipo === "habito") {     // v3.28: «¿Ya te lavaste los dientes?» con un botón
+    aviso = self.registration.showNotification(datos.titulo, {
+      ...comun, body: datos.cuerpo || "", data: datos, tag: `habito-${datos.id}`, renotify: true, vibrate: [120, 60, 120],
+      actions: [{ action: "habito", title: "✓ Hecho" }],
+    });
   } else if (datos.tipo === "hueco") {      // v3.21: sugerencia al quedar libre, con botones
     aviso = self.registration.showNotification(datos.titulo, {
       ...comun, body: datos.cuerpo || "", data: datos, tag: "hueco", renotify: true,
@@ -93,7 +98,8 @@ self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const deTarea = datos.tipo === "tarea" && ["hecho", "posponer", "manana"].includes(e.action);
   const deHueco = datos.tipo === "hueco" && (e.action === "lo_hago" || e.action === "luego");
-  if (deTarea || deHueco) {
+  const deHabito = datos.tipo === "habito" && e.action === "habito";
+  if (deTarea || deHueco || deHabito) {
     // El botón usa la firma que trajo la notificación: solo sirve para esto y esta acción
     e.waitUntil(fetch("/api/accion", {
       method: "POST",
@@ -106,13 +112,13 @@ self.addEventListener("notificationclick", (e) => {
     }).then(async (r) => {
       await avisarALaApp({ tipo: "actualizar", mensaje: r.mensaje });
       // Sin la app abierta, la respuesta se ve como una notificación cortita
-      if (deHueco && !(await self.clients.matchAll({ type: "window" })).length && r.mensaje) {
-        await self.registration.showNotification("Lancelot", { body: r.mensaje, tag: "hueco",
+      if ((deHueco || deHabito) && !(await self.clients.matchAll({ type: "window" })).length && r.mensaje) {
+        await self.registration.showNotification("Lancelot", { body: r.mensaje, tag: deHabito ? "habito" : "hueco",
           icon: "/iconos/icono-192.png", badge: "/iconos/insignia-96.png" });
       }
     })
       .catch(() => self.registration.showNotification("No pude hacerlo desde aquí", {
-        body: deHueco ? "Abre Lancelot y escríbelo ahí." : `Abre Lancelot para marcar «${datos.titulo}».`, icon: "/iconos/icono-192.png", badge: "/iconos/insignia-96.png",
+        body: deHueco || deHabito ? "Abre Lancelot y escríbelo ahí." : `Abre Lancelot para marcar «${datos.titulo}».`, icon: "/iconos/icono-192.png", badge: "/iconos/insignia-96.png",
       })));
     return;
   }

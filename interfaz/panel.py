@@ -82,6 +82,10 @@ DESCRIPCION_COMANDO = {
     "categoria": "marcar «{texto}» como {destino}",
     "sugerir": "sugerirte qué hacer en tus horas libres",
     "actividad_hecha": "anotar que hiciste «{texto}» (cuenta para tu meta)",
+    "habitos": "ver cómo van tus hábitos",
+    "habito_nuevo": "agregar el hábito «{texto}»",
+    "habito_borrar": "borrar el hábito «{texto}»",
+    "habito_hecho": "marcar el hábito de «{texto}» como hecho hoy",
     "agendar_plan": "agendar las sugerencias como tareas",
     "posponer_hasta": "proponerte la sugerencia a las {texto}",
     "olvidar_rechazos": "olvidar lo que rechazaste y volver a sugerirte todo",
@@ -275,6 +279,9 @@ class Panel(QWidget):
     bloque_traslado_pedido = Signal(int, int, int)    # v3.25: id del bloque, minutos de ida, minutos de vuelta
     actividad_agregar_pedido = Signal(str)            # "gimnasio 1 hora 3 veces por semana en la tarde"
     actividad_borrar_pedido = Signal(int)
+    habito_marcar_pedido = Signal(int)                # v3.28: el círculo de hoy (marca o desmarca)
+    habito_agregar_pedido = Signal(str)               # "lavarme los dientes todos los días a las 6"
+    habito_borrar_pedido = Signal(int)
     actividad_hecha_pedido = Signal(int)              # ✓ hoy (v3.15): marca o desmarca
     perfil_pedido = Signal()                          # "¿Qué sabe Lancelot de mí?"
     calendario_pedido = Signal()                      # cambió el día o el mes a la vista (v3.20)
@@ -523,6 +530,20 @@ class Panel(QWidget):
         capa_perfil.setContentsMargins(0, 10, 0, 0)
         capa_perfil.setSpacing(8)
         capa_perfil.addLayout(formulario)
+        # v3.28: hábitos (lo que quieres hacer seguido; se marcan en Hoy)
+        self.entrada_habito = QLineEdit(placeholderText="lavarme los dientes todos los días a las 6")
+        self.entrada_habito.returnPressed.connect(self._al_agregar_habito)
+        b_habito = QPushButton("Agregar", objectName="agregar", cursor=Qt.PointingHandCursor)
+        b_habito.clicked.connect(self._al_agregar_habito)
+        fila_habito = QHBoxLayout()
+        fila_habito.addWidget(self.entrada_habito, 1)
+        fila_habito.addWidget(b_habito)
+        self.capa_habitos = QVBoxLayout()
+        self.capa_habitos.setSpacing(0)
+        capa_perfil.addWidget(QLabel("HÁBITOS", objectName="seccion"))
+        capa_perfil.addLayout(fila_habito)
+        capa_perfil.addLayout(self.capa_habitos)
+        capa_perfil.addSpacing(6)
         capa_perfil.addWidget(QLabel("ACTIVIDADES QUE TE GUSTAN", objectName="seccion"))
         capa_perfil.addLayout(fila_actividad)
         capa_perfil.addWidget(self.lista_actividades, 1)
@@ -604,6 +625,8 @@ class Panel(QWidget):
         # --- Hoy (v3.27): índice 5, pero es lo primero de la barra y lo que se ve al abrir
         self.pantalla_hoy = PantallaHoy()
         self.pantalla_hoy.completar.connect(self.completar_pedido.emit)
+        self.pantalla_hoy.marcar_habito.connect(self.habito_marcar_pedido.emit)
+        self.pantalla_hoy.nuevo_habito.connect(self.escribir_nuevo_habito)
         self.pantalla_hoy.reprogramar.connect(self._abrir_menu_reprogramar)
         self.pantalla_hoy.ver_tareas.connect(lambda: self.pestanas.setCurrentIndex(INDICE["Tareas"]))
         self.pestanas.addTab(self.pantalla_hoy, "Hoy")
@@ -874,6 +897,49 @@ class Panel(QWidget):
     def ver_perfil(self):
         self.pestanas.setCurrentIndex(3)
         self.abrir()
+
+    # ------------------------------------------------------------ hábitos (v3.28)
+    def escribir_nuevo_habito(self):
+        """«+ Nuevo hábito» de Hoy: deja escrito el comando para que solo completes el nombre."""
+        self.entrada.setText("nuevo hábito: ")
+        self.entrada.setFocus()
+        self.entrada.end(False)
+
+    def _al_agregar_habito(self):
+        texto = self.entrada_habito.text().strip()
+        if texto:
+            self.habito_agregar_pedido.emit(texto)
+
+    def habito_anotado(self, ok: bool):
+        if ok:
+            self.entrada_habito.clear()
+
+    def mostrar_habitos(self, habitos, filas_hoy: list[dict]):
+        """Los hábitos en Perfil (con su ×) y en la tarjeta de Hoy."""
+        self.pantalla_hoy.mostrar_habitos(filas_hoy)
+        while self.capa_habitos.count():
+            w = self.capa_habitos.takeAt(0).widget()
+            if w:
+                w.hide()
+                w.deleteLater()
+        for h in habitos:
+            fila = QWidget(objectName="fila_habito_perfil")
+            capa = QHBoxLayout(fila)
+            capa.setContentsMargins(4, 6, 4, 6)
+            textos = QVBoxLayout()
+            textos.setSpacing(1)
+            textos.addWidget(QLabel(h.nombre, objectName="fila_titulo", wordWrap=True))
+            textos.addWidget(QLabel(h.describir().split(" · ", 1)[1] + ("" if h.hora else " · sin aviso"),
+                                    objectName="fila_fecha"))
+            capa.addLayout(textos, 1)
+            b_borrar = _boton_icono("x", "Quitar")
+            b_borrar.setAccessibleName(f"Quitar el hábito {h.nombre}")
+            b_borrar.clicked.connect(lambda _=False, i=h.id: self.habito_borrar_pedido.emit(i))
+            capa.addWidget(b_borrar)
+            self.capa_habitos.addWidget(fila)
+        if not habitos:
+            self.capa_habitos.addWidget(QLabel("Todavía no tienes hábitos. Prueba: «desayunar de lunes a viernes a "
+                                               "las 6:15».", objectName="fila_fecha", wordWrap=True))
 
     def _al_agregar_actividad(self):
         texto = self.entrada_actividad.text().strip()

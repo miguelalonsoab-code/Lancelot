@@ -109,7 +109,7 @@ const PATRON_DIAS = new RegExp(String.raw`(?:\b(?:todos los dias|cada dia|diario
   String.raw`|\b(?:de )?${P_DIA} a ${P_DIA}\b|\b(?:(?:los|cada|el) )?${P_DIA}(?:(?:, ?| y | e )(?:los )?${P_DIA})*\b)`, "g");
 const indice = (nombre) => DIAS.indexOf(nombre === "sabados" || nombre === "domingos" ? nombre.slice(0, -1) : nombre);
 
-function leerDias(texto) {
+export function leerDias(texto) {
   if (/todos los dias|cada dia|diario/.test(texto)) return [0, 1, 2, 3, 4, 5, 6];
   if (/fines? de semana/.test(texto)) return [5, 6];
   const m = new RegExp(`(${P_DIA}) a (${P_DIA})`).exec(texto);
