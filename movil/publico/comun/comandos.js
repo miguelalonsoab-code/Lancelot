@@ -105,6 +105,15 @@ const REGLAS = [
 const limpiar = (s) => s.replace(/^[ .]+|[ .]+$/g, "");
 
 /** Devuelve { accion, minutos, texto, destino, navegador } o null si es una tarea. */
+// v3.28.2: frases que parecen una pregunta (mismo criterio que parece_pregunta en Python). Si no son un comando,
+// no se anotan como tarea: se le pasan a la IA de respaldo.
+const PREGUNTA = /^(?:que|cuando|cuanto|cuanta|cuantos|cuantas|como|donde|cual|cuales|tengo algo|hay algo)\b/;
+
+export function parecePregunta(texto) {
+  const t = String(texto).trim();
+  return t.startsWith("¿") || t.endsWith("?") || PREGUNTA.test(normalizar(t));
+}
+
 export function interpretarComando(texto) {
   // Mismo largo que el original: lo encontrado en 't' se recorta del original con sus tildes ("guarda esta frase")
   const original = texto.replace(/\s+/g, " ").replace(/^[ .!¡?¿,]+|[ .!¡?¿,]+$/g, "");

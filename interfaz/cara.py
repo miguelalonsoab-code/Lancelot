@@ -1,6 +1,7 @@
 """
 La cara del asistente: un círculo flotante, siempre encima de las demás ventanas,
-con dos ojos animados. Se dibuja 100 % con código (QPainter), sin imágenes.
+con dos ojos animados. Se dibuja 100 % con código (QPainter), sin imágenes. Desde la v3.28.1
+los ojos siguen al mouse a cualquier distancia («te mira»), salvo que se quede quieto.
 
 Estados (los decide el núcleo, aquí solo se dibujan):
     tranquilo  -> anillo turquesa, parpadea y mira alrededor
@@ -33,18 +34,24 @@ from PySide6.QtGui import (QColor, QCursor, QFont, QPainter, QPainterPath, QPen,
                            QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
-from config import COLORES, FPS_ANIMACION, TAMANO_CARA
+from config import COLORES, FPS_ANIMACION, MIRAR_AL_MOUSE, TAMANO_CARA
 
 MARGEN = 14            # espacio transparente alrededor para el brillo del anillo
 DURACION_FELIZ = 2.5   # segundos
 DURACION_ESCENA = 3.5  # v3.28: la animación de un hábito
 ESCENAS_CON_DIBUJO = {"dientes", "desayuno", "agua", "cara", "dormir"}
+# v3.28.1: «te mira»
+SEGUNDOS_MIRANDO = 6.0     # si el mouse se queda quieto más que esto, deja de mirarlo (no te queda viendo fijo)
+DISTANCIA_PLENA = 300      # desde esta distancia (px) los ojos llegan al borde; más cerca, se mueven menos
+DISTANCIA_CERCA = 130      # al acercarte de lejos a menos de esto, abre los ojos un poquito («te vio»)
+PAUSA_ASOMBRO = 8.0        # segundos mínimos entre dos «te vio»
 
 
 def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: float = 0.0,
                  cierre: float = 0.0, mirada: QPointF = QPointF(0, 0), contador: int = 0,
                  progreso: float | None = None, texto: str | None = None, silencio: bool = False,
-                 microfono: bool = False, hablando: bool = False, escena: str | None = None):
+                 microfono: bool = False, hablando: bool = False, escena: str | None = None,
+                 asombro: float = 0.0):
     """
     Dibuja la cara completa. Es una función suelta (no un método) para poder
     reutilizarla en el ícono de la bandeja y en las pruebas.
@@ -58,6 +65,7 @@ def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: flo
       microfono-> dibuja un micrófono arriba (escucha continua activada)
       hablando -> los ojos rebotan suavecito mientras habla
       escena   -> v3.28: dibujo de un hábito recién marcado (ver _escena)
+      asombro  -> v3.28.1: 0..1, abre los ojos un poco más (cuando te acercas o vuelves)
     """
     p.setRenderHint(QPainter.Antialiasing)
     color_anillo = QColor(COLORES[estado])
@@ -127,6 +135,9 @@ def dibujar_cara(p: QPainter, centro: QPointF, radio: float, estado: str, t: flo
         ancho, alto = ancho * 1.08, alto * 1.08                # ojos atentos
     if hablando:
         base += QPointF(0, abs(math.sin(t * 9)) * -2.5 * escala)
+    if asombro > 0 and estado not in ("feliz", "dormido", "sospecha"):
+        crece = 1 + 0.14 * min(asombro, 1.0)
+        ancho, alto = ancho * crece, alto * crece
 
     for lado in (-1, 1):
         ojo = base + QPointF(lado * sep, 0)
@@ -345,6 +356,14 @@ class Cara(QWidget):
         self.mirada = QPointF(0, 0)
         self._objetivo_mirada = QPointF(0, 0)
         self._proximo_vistazo = 1.0
+        # v3.28.1: «te mira»
+        self.mirar_al_mouse = MIRAR_AL_MOUSE
+        self.asombro = 0.0
+        self._ultimo_cursor: QPoint | None = None
+        self._cursor_movido_en = -SEGUNDOS_MIRANDO     # al arrancar no hay a quién mirar
+        self._cerca = False
+        self._ultimo_asombro = -PAUSA_ASOMBRO
+        self._de_frente_hasta = 0.0
 
         # Arrastre
         self._pos_presion = None
@@ -379,6 +398,12 @@ class Cara(QWidget):
     def celebrar(self):
         self.feliz_hasta = self.t + DURACION_FELIZ
 
+    def mirar_a_ti(self, segundos: float = 2.5):
+        """v3.28.1: al volver después de un rato, te mira de frente con los ojos bien abiertos."""
+        self._de_frente_hasta = self.t + segundos
+        self.asombro = 1.0
+        self._ultimo_asombro = self.t
+
     def mostrar_escena(self, escena: str, segundos: float = DURACION_ESCENA):
         """v3.28: la animación de un hábito recién marcado (ojos felices, o dormidos para «dormir»)."""
         self.escena = escena if escena in ESCENAS_CON_DIBUJO else None
@@ -405,15 +430,33 @@ class Cara(QWidget):
         self._actualizar_objetivo_mirada()
         k = min(1.0, dt * 8)
         self.mirada += (self._objetivo_mirada - self.mirada) * k
+        self.asombro = max(0.0, self.asombro - dt * 1.4)        # se le pasa en ~0,7 s
 
         self.update()
+
+    def _pos_cursor(self) -> QPoint:
+        return QCursor.pos()                       # aparte, para que las pruebas lo puedan reemplazar
 
     def _actualizar_objetivo_mirada(self):
         escala = TAMANO_CARA / 150
         centro = self.mapToGlobal(self.rect().center())
-        d = QCursor.pos() - centro
+        cursor = self._pos_cursor()
+        if cursor != self._ultimo_cursor:
+            if self._ultimo_cursor is not None:
+                self._cursor_movido_en = self.t
+            self._ultimo_cursor = cursor
+        d = cursor - centro
         dist = math.hypot(d.x(), d.y())
-        if self.estado == "dormido":
+        mirando = self.mirar_al_mouse and self.t - self._cursor_movido_en < SEGUNDOS_MIRANDO
+        # «te vio»: el mouse llegó cerca viniendo de lejos (no cada vez que tiembla en el borde)
+        cerca = mirando and dist < DISTANCIA_CERCA
+        if cerca and not self._cerca and self.t - self._ultimo_asombro > PAUSA_ASOMBRO:
+            self.asombro = 1.0
+            self._ultimo_asombro = self.t
+        self._cerca = cerca
+        if self.t < self._de_frente_hasta and self.estado not in ("dormido", "sospecha"):
+            self._objetivo_mirada = QPointF(0, -1.5 * escala)          # volviste: te mira a ti
+        elif self.estado == "dormido":
             self._objetivo_mirada = QPointF(0, 0)
         elif self.estado == "estudio":
             self._objetivo_mirada = QPointF(0, 4 * escala)        # "leyendo", mirando abajo
@@ -421,8 +464,11 @@ class Cara(QWidget):
             self._objetivo_mirada = QPointF(9 * escala, -1 * escala)   # mirada de reojo
         elif self.estado == "escuchando":
             self._objetivo_mirada = QPointF(0, -2 * escala)            # te mira de frente
-        elif 1 < dist < 500:
-            fuerza = min(dist / 250, 1.0)
+        elif mirando and dist <= TAMANO_CARA / 2:
+            self._objetivo_mirada = QPointF(0, -1.5 * escala)          # el mouse encima: te mira de frente
+        elif mirando:
+            # v3.28.1: a cualquier distancia (antes, solo a menos de 500 px). Mira hacia donde estás trabajando
+            fuerza = min(dist / DISTANCIA_PLENA, 1.0)
             self._objetivo_mirada = QPointF(d.x() / dist * 9 * escala * fuerza,
                                             d.y() / dist * 6 * escala * fuerza)
         elif self.t >= self._proximo_vistazo:
@@ -438,7 +484,7 @@ class Cara(QWidget):
         dibujar_cara(p, QPointF(self.width() / 2, self.height() / 2), TAMANO_CARA / 2,
                      self.estado, self.t, self.cierre, self.mirada, self.contador,
                      self.progreso, self.texto, self.silencio, self.microfono, self.hablando,
-                     escena=self._escena_viva if self._escena_viva != "dormir" else None)
+                     escena=self._escena_viva if self._escena_viva != "dormir" else None, asombro=self.asombro)
         p.end()
 
     # ------------------------------------------------------------------ mouse

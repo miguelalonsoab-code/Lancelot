@@ -6,7 +6,7 @@
  *
  * Qué hace, en orden (si algo ya está hecho, lo salta):
  *   1. Inicia sesión en Cloudflare (se abre el navegador la primera vez).
- *   2. Crea la base de datos "lancelot" (D1) y anota su id en wrangler.jsonc.
+ *   2. Crea la base de datos "lancelot" (D1) y anota su id en wrangler.jsonc (y, desde la v3.28.2, activa ahí la IA).
  *   3. Crea las tablas (migraciones).
  *   4. Sube el servidor y la app del celular.
  *   5. Genera la CLAVE y las claves de notificación, y las guarda como secretos en Cloudflare.
@@ -110,6 +110,20 @@ async function main() {
     console.log(`Creada (id ${id}) y anotada en wrangler.jsonc.`);
   } else {
     console.log("Ya existe.");
+  }
+  // v3.28.2: la IA de respaldo (Workers AI, incluida en el plan Free) necesita su "binding" en wrangler.jsonc.
+  // Se agrega a TU copia (la que tiene tu database_id); en GitHub el archivo no cambia.
+  config = readFileSync(CONFIG, "utf8");
+  if (!/"ai"\s*:/.test(config)) {
+    const conIa = config.replace(/^([ \t]*)"vars": \{/m, (linea, sangria) =>
+      `${sangria}// IA de respaldo (v3.28.2): Workers AI, incluida en el plan Free (10.000 Neurons al día)\n` +
+      `${sangria}"ai": { "binding": "AI" },\n\n${linea}`);
+    if (conIa !== config) {
+      writeFileSync(CONFIG, conIa);
+      console.log("IA de respaldo activada en wrangler.jsonc.");
+    } else {
+      console.log('No encontré dónde activar la IA: agrega  "ai": { "binding": "AI" },  en wrangler.jsonc.');
+    }
   }
   const migraciones = wrangler(["d1", "migrations", "apply", "lancelot", "--remote"]);
   if (!migraciones.ok) fallar("No pude crear las tablas.", migraciones.salida);

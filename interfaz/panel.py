@@ -41,7 +41,7 @@ from interfaz.iconos import icono, icono_dos_estados, pixmap
 from interfaz.tema import ZAFIRO, familia
 from interfaz.semana_cal import SemanaCalendario
 from nucleo.almacen import Tarea
-from nucleo.comandos import Comando, interpretar_comando
+from nucleo.comandos import Comando, interpretar_comando, parece_pregunta
 from nucleo.estadisticas import ResumenSemana, describir_semana, rango
 from nucleo.horario import (CATEGORIAS, ICONO_CATEGORIA, NOMBRE_CATEGORIA, TITULO_RUTINA, Bloque, Excepcion, coincide,
                             duracion)
@@ -264,6 +264,7 @@ class Panel(QWidget):
     eliminar_pedido = Signal(int)
     editar_pedido = Signal(int, str, datetime, object, str, object, object)  # id + lo mismo
     comando_pedido = Signal(object)                   # Comando
+    ia_pedida = Signal(str)                           # v3.28.2: texto que el intérprete no entendió
     hablar_pedido = Signal()                          # botón: escuchar una orden ahora
     reprogramar_pedido = Signal(int, datetime)        # id, nueva fecha (atajos de ↻)
     reprogramar_vencidas_pedido = Signal()            # "Todas a mañana"
@@ -658,6 +659,11 @@ class Panel(QWidget):
         self.verificar_choque = lambda fecha, duracion, tipo: None
         self._editando: int | None = None    # id de la tarea que se está editando
         self._tarea_editada: Tarea | None = None
+        # v3.28.2: IA de respaldo
+        self.ia_disponible = False           # lo decide Asistente (hay servidor y IA_DE_RESPALDO)
+        self._esperando_ia: str | None = None   # texto que se le preguntó; mientras tanto Enter no hace nada
+        self._ia_reescrita: str | None = None   # lo último que escribió la IA (o lo que no supo): no se pregunta 2 veces
+        self._fecha_puesta: datetime | None = None   # la fecha que puso Lancelot en el selector (≠ la que elegiste tú)
         self._menu_reprogramar: QMenu | None = None
         self._reiniciar_formulario()
 
@@ -752,12 +758,51 @@ class Panel(QWidget):
         self.boton_cancelar.hide()
         self.entrada.clear()
         sugerida = (datetime.now() + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
-        self.selector_fecha.setDateTime(QDateTime(sugerida))
+        self._poner_fecha(sugerida)
         self.selector_repeticion.setCurrentIndex(0)
         self.selector_tipo.setCurrentIndex(0)
         self._tarea_editada = None
+        self._esperando_ia = None
+        self._ia_reescrita = None
         self._mostrar_vista("Escribe una tarea y cuándo, o un comando como «modo estudio 50».")
         self._ver_opciones(False)
+
+    def _poner_fecha(self, fecha: datetime):
+        self._fecha_puesta = fecha.replace(second=0, microsecond=0)
+        self.selector_fecha.setDateTime(QDateTime(self._fecha_puesta))
+
+    def _fecha_elegida_a_mano(self) -> bool:
+        return self.selector_fecha.dateTime().toPython().replace(second=0, microsecond=0) != self._fecha_puesta
+
+    def _necesita_ia(self, texto: str, r) -> bool:
+        """v3.28.2: una pregunta que no es comando, o una tarea sin fecha (si no elegiste una en el selector)."""
+        return (self.ia_disponible and self._editando is None and texto != self._ia_reescrita
+                and (parece_pregunta(texto) or (r.fecha is None and not self._fecha_elegida_a_mano())))
+
+    def mostrar_ia(self, texto: str, respuesta: dict):
+        """
+        v3.28.2: la IA respondió. Si reescribió la frase, queda en el campo con su vista previa de siempre y tú
+        confirmas con Enter; si no pudo, se dice por qué y el siguiente Enter sigue como antes.
+        """
+        if self._esperando_ia != texto:
+            return                                       # cambiaste el texto mientras tanto
+        self._esperando_ia = None
+        frase = respuesta.get("frase")
+        if frase:
+            self._ia_reescrita = frase
+            self.entrada.setText(frase)                  # dispara la vista previa normal
+            self.entrada.setFocus()
+            self.entrada.end(False)
+            self._mostrar_vista("IA: " + self.vista.text() + " · Enter si está bien, o corrígelo",
+                                comando=self.vista.property("comando") is True)
+            return
+        self._ia_reescrita = texto
+        motivo = respuesta.get("error") or "La IA tampoco lo entendió."
+        if parece_pregunta(texto):
+            self._mostrar_vista(f"{motivo} Todavía no sé responder eso: prueba «¿qué tengo para hoy?», "
+                                "«¿cuándo estoy libre?» o «mis hábitos».", error=True)
+        else:
+            self._mostrar_vista(f"{motivo} Enter otra vez y lo anoto con la fecha del selector.", error=True)
 
     def _ver_opciones(self, tarea: bool):
         """v3.27: fecha, repetición y tipo solo mientras escribes (o editas) una tarea; la ayuda solo con texto."""
@@ -768,7 +813,7 @@ class Panel(QWidget):
         """Carga la tarea en el formulario; el botón pasa a decir 'Guardar'."""
         self._editando = None                 # evita que el texto cargado mueva los selectores
         self.entrada.setText(tarea.titulo)
-        self.selector_fecha.setDateTime(QDateTime(tarea.fecha))
+        self._poner_fecha(tarea.fecha)
         self.selector_repeticion.setCurrentIndex(self.selector_repeticion.findData(tarea.repeticion))
         self.selector_tipo.setCurrentIndex(self.selector_tipo.findData(tarea.tipo))
         self._editando = tarea.id
@@ -788,7 +833,7 @@ class Panel(QWidget):
             # En edición no se buscan comandos; si escribes una fecha nueva, se aplica
             r = interpretar(texto)
             if r.fecha:
-                self.selector_fecha.setDateTime(QDateTime(r.fecha))
+                self._poner_fecha(r.fecha)
             if r.repeticion:
                 self.selector_repeticion.setCurrentIndex(self.selector_repeticion.findData(r.repeticion))
             if r.tipo == "evento":
@@ -811,11 +856,17 @@ class Panel(QWidget):
             return
         r = interpretar(texto)
         if r.fecha:
-            self.selector_fecha.setDateTime(QDateTime(r.fecha))
+            self._poner_fecha(r.fecha)
         self.selector_repeticion.setCurrentIndex(self.selector_repeticion.findData(r.repeticion))
         self.selector_tipo.setCurrentIndex(self.selector_tipo.findData(r.tipo))
+        if self._necesita_ia(texto, r) and parece_pregunta(texto):
+            self._mostrar_vista("Parece una pregunta: Enter y se la paso a la IA para entenderla.", comando=True)
+            self._ver_opciones(False)
+            return
+        sin_hora = ("sin hora en el texto → Enter y la IA busca la fecha (o elígela en el selector)"
+                    if self._necesita_ia(texto, r) else "sin hora en el texto → usa el selector")
         partes = [f"{'evento ' if r.tipo == 'evento' else ''}«{r.titulo or '…'}»",
-                  describir_fecha(r.fecha) if r.fecha else "sin hora en el texto → usa el selector"]
+                  describir_fecha(r.fecha) if r.fecha else sin_hora]
         if r.repeticion:
             partes.append("se repite: " + REPETICIONES[r.repeticion].lower())
         if r.avisos:
@@ -832,11 +883,23 @@ class Panel(QWidget):
         texto = self.entrada.text().strip()
         if not texto:
             return
+        if self._esperando_ia:
+            return                                       # ya le pregunté a la IA: espera su respuesta
         if self._editando is None and (comando := interpretar_comando(texto)):
             self.comando_pedido.emit(comando)
             self._reiniciar_formulario()
             return
         r = interpretar(texto)
+        if self._necesita_ia(texto, r):                  # v3.28.2: la IA reescribe la frase y tú confirmas
+            self._esperando_ia = texto
+            self._mostrar_vista("Preguntándole a la IA…", comando=True)
+            self.ia_pedida.emit(texto)
+            return
+        if self._editando is None and parece_pregunta(texto) and ("?" in texto or "¿" in texto
+                                                               or self._ia_reescrita == texto):
+            self._mostrar_vista("Todavía no sé responder eso. Prueba «¿qué tengo para hoy?», «¿cuándo estoy libre?» "
+                                "o «mis hábitos».", error=True)
+            return                                       # una pregunta no se anota como tarea
         titulo = r.titulo or texto
         fecha = self.selector_fecha.dateTime().toPython().replace(second=0, microsecond=0)
         repeticion = self.selector_repeticion.currentData()

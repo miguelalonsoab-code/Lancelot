@@ -163,13 +163,14 @@ class Burbuja(QWidget):
     # ----------------------------------------------------------- mensajes
     def mostrar_mensaje(self, cabecera: str, texto: str, botones: list[tuple[str, str]],
                         color: str, segundos: int, junto_a: QRect, dibujo: str | None = None,
-                        hora: str = "", lista: list[tuple[int, str, str, bool]] | None = None):
+                        hora: str = "", lista: list[tuple[int, str, str, bool]] | None = None, detalle: str = ""):
         """
         botones: [(texto, clave)]. segundos=0 -> se queda hasta que respondas.
         v3.27: dibujo = icono del chip (sin él, no hay chip); lista = [(id, título, cuándo, vencida)] para el repaso.
+        v3.28.1: detalle = texto más suave debajo del título (como el de una tarea).
         """
         self.tipo, self.tarea_id = "mensaje", None
-        self._pintar(color, cabecera, texto, "", hora=hora, dibujo=dibujo)
+        self._pintar(color, cabecera, texto, detalle, hora=hora, dibujo=dibujo)
         self._medir(0, color)
         self._poner_lista(lista or [])
         self._poner_botones([(t, (lambda c=clave: self.accion.emit(c)), i == 0)

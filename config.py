@@ -11,7 +11,7 @@ from pathlib import Path
 NOMBRE_ASISTENTE = "Lancelot"           # cómo se llama (burbujas, notificaciones, voz)
 NOMBRE_USUARIO = "Miguel"               # cómo te llama al avisarte
 APP_ID_WINDOWS = "miguel.asistente.recordatorios"  # para que Windows agrupe sus notificaciones
-VERSION = "3.28"                         # sale en el panel y en el instalador (súbela en cada versión)
+VERSION = "3.28.2"                         # sale en el panel y en el instalador (súbela en cada versión)
 MUTEX_WINDOWS = "LancelotEnEjecucion"   # el instalador lo busca para saber si Lancelot está abierto
 
 # --- Rutas -------------------------------------------------------------------
@@ -89,6 +89,14 @@ INSISTIR = True
 # y una hora antes de dormir. Solo si hay algo pendiente.
 REPASO_PENDIENTES = True
 MINUTOS_MAS_TARDE = 60            # «⏰ Más tarde»: te lo vuelve a proponer en 1 hora o en tu próximo hueco (v3.17)
+# v3.28.1: si te alejas de la laptop (o la apagas) al menos este rato y vuelves, una sola burbuja con lo que
+# venció mientras no estabas y los hábitos que se quedaron sin marcar, en vez de una fila de avisos.
+RESUMEN_AL_VOLVER = True
+MINUTOS_AUSENCIA_RESUMEN = 120
+# v3.28.2: si escribes algo que Lancelot no entiende (una tarea sin fecha o una pregunta que no es comando), le
+# pide a la IA de tu servidor (Cloudflare Workers AI) que lo reescriba; la frase queda en el campo y tú confirmas.
+# Ese texto sale hacia Cloudflare: no escribas contraseñas ni datos de pacientes. False = nunca se usa.
+IA_DE_RESPALDO = True
 
 # --- Eventos (v3.10) ----------------------------------------------------------------
 # Hora de los avisos anticipados ("📅 Aniversario · falta 1 semana"). Si la cambias, cambia también
@@ -99,6 +107,7 @@ HORA_AVISO_PREVIO = (9, 0)
 # --- Apariencia de la cara ---------------------------------------------------
 TAMANO_CARA = 150                 # diámetro en píxeles
 FPS_ANIMACION = 30
+MIRAR_AL_MOUSE = True             # v3.28.1: los ojos te siguen (el cursor) a cualquier distancia
 
 COLORES = {
     "fondo_bisel": "#16181d",     # el "cuerpo" alrededor de la pantalla

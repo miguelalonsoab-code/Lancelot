@@ -12,7 +12,7 @@
  * Todo lo que el usuario escribe se muestra con textContent (nunca como HTML).
  */
 import { Cara } from "./cara.js";
-import { ACCIONES_CELULAR, interpretarComando } from "./comun/comandos.js";
+import { ACCIONES_CELULAR, interpretarComando, parecePregunta } from "./comun/comandos.js";
 import {
   aTexto, ahoraEn, conHora, DIAS, describirAtraso, describirFaltan, describirFecha, desdeTexto, diasEntre, diaSemana,
   hhmm, MESES, soloFecha, sumarDias, sumarMinutos,
@@ -33,7 +33,7 @@ import { actividadesQueNombra, combinar, esSugerida, hechasEntre, horasLibres, p
 
 const ZONA = "America/Lima";
 const NOMBRE = "Miguel";
-const VERSION_APP = "1.12";
+const VERSION_APP = "1.13";
 
 const $ = (id) => document.getElementById(id);
 const ahora = () => ahoraEn(ZONA);
@@ -46,6 +46,7 @@ const estado = {
   saludado: false,
   instalar: null,        // aviso de "instalar app" que ofrece Chrome
   vocabulario: null,     // lo que la laptop aprendió de tus correcciones Tarea/Evento
+  iaReescrita: null,     // v3.28.2: la última frase que escribió la IA (si vuelve sin fecha, no se le pregunta otra vez)
   // v3.19: lo que sabe la laptop (horario, perfil…) y lo hecho aquí que todavía no llegó allá
   contexto: null,
   acciones: [],
@@ -557,6 +558,27 @@ $("f-tarea").addEventListener("submit", async (e) => {
   }
 });
 
+/**
+ * v3.28.2: le pide a la IA del servidor que reescriba la frase como una que Lancelot entiende y la pone en el
+ * campo. Devuelve false (y sigue como antes) sin internet, si la IA no está activada o si dijo que no era nada.
+ */
+async function reescribirConIa(texto) {
+  if (!navigator.onLine || !ctx().conocido) return false;
+  vista.textContent = "Preguntándole a la IA…";
+  let r;
+  try {
+    r = await api("/api/ia", { metodo: "POST", cuerpo: { texto } });
+  } catch {
+    return false;                                   // sin IA: sigue como siempre (pregunta la fecha)
+  }
+  if (!r?.frase) return false;
+  estado.iaReescrita = r.frase;
+  entrada.value = r.frase;
+  entrada.focus();
+  decir(`¿Quisiste decir «${r.frase}»? Si está bien, envíalo; si no, corrígelo.`);
+  return true;
+}
+
 /** Lo escrito: respuesta a una pregunta, comando o tarea nueva. Devuelve true si se usó. */
 async function procesar(texto) {
   const now = ahora();
@@ -593,6 +615,14 @@ async function procesar(texto) {
     decir(`¿Qué te recuerdo ${describirFecha(r.fecha, now)}? (Escribe «olvídalo» para cancelar.)`);
     entrada.placeholder = "Por ejemplo: pagar la luz";
     return true;
+  }
+  // v3.28.2: una pregunta que no es comando, o una tarea sin fecha → la IA la reescribe y la deja en el campo
+  // (con su vista previa); tú la envías si está bien. false = no se borra el campo.
+  const pregunta = parecePregunta(texto);
+  if ((pregunta || !r.fecha) && texto !== estado.iaReescrita && (await reescribirConIa(texto))) return false;
+  if (pregunta && /[¿?]/.test(texto)) {
+    decir("Todavía no sé responder eso. Prueba «¿qué tengo para hoy?», «¿cuándo estoy libre?» o «mis hábitos».");
+    return false;
   }
   if (!r.fecha) { pedirFecha(r.titulo, r.repeticion, r.tipo, r.anticipacion, r.duracion); return true; }
   if (aTexto(r.fecha) <= aTexto(now) && !r.repeticion) { decir("Esa hora ya pasó. Dime una hora futura."); return false; }

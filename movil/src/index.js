@@ -24,8 +24,9 @@ import { LIMITE_REAVISO, esUltimoReaviso, momentoTranquilo, momentosRevision, re
   registroReaviso, resumenPendientes, revisionPendiente } from "../publico/comun/insistencia.js";
 import { accionValida, autorizado, firmarAccion } from "./seguridad.js";
 import { avisosPendientes, claveAviso, textoAviso } from "../publico/comun/habitos.js";
+import { LIMITE_IA_DIA, MAX_TEXTO_IA, MODELO_IA, limpiarRespuesta, mensajesIa, respuestaFalsa, textoDe } from "./ia.js";
 
-const VERSION_SERVIDOR = "2.1";   // (el archivo principal de un Worker solo puede exportar "default")
+const VERSION_SERVIDOR = "2.2";   // (el archivo principal de un Worker solo puede exportar "default")
 
 export default {
   async fetch(request, env) {
@@ -120,6 +121,7 @@ async function atender(request, env) {
     }
     return json({ accion: await almacen.agregarAccion(tipo, datos) }, 201);
   }
+  if (ruta === "/api/ia" && metodo === "POST") return entenderConIa(await leerJson(request), env, almacen, ahora);  // v3.28.2
   if (ruta === "/api/vencidas/manana" && metodo === "POST") {
     const vencidas = (await almacen.pendientes()).filter((t) => t.fecha <= aTexto(ahora) && t.tipo !== "evento");
     for (const t of vencidas) await almacen.reprogramar(t.id, aTexto(aManana(desdeTexto(t.fecha), ahora)));
@@ -606,6 +608,37 @@ async function avisarRevision(env, almacen, ahora, firmas) {
   const r = await enviarATodos(env, almacen, { tipo: "revision", id: `${hoy}-${clave}`, titulo: resumen[0],
                                                cuerpo: resumen[1] }, firmas);
   return r.intentos;
+}
+
+// ------------------------------------------------------------ IA de respaldo (v3.28.2)
+/**
+ * {texto} → {frase, restantes}: la IA reescribe lo que el intérprete no entendió como una frase que sí entiende
+ * (frase = null si no era un recordatorio ni un comando). No guarda nada: la laptop o el celular ponen la frase en
+ * el campo de texto y tú confirmas. Lleva la cuenta del día en el ajuste 'ia_uso' (tope LIMITE_IA_DIA).
+ */
+async function entenderConIa(cuerpo, env, almacen, ahora) {
+  const texto = typeof cuerpo?.texto === "string" ? cuerpo.texto.trim().replace(/\s+/g, " ") : "";
+  if (!texto || texto.length > MAX_TEXTO_IA) return json({ error: "Texto inválido" }, 400);
+  if (!env.AI && !env.IA_FALSA) {
+    return json({ error: "La IA no está activada en tu servidor: corre «npm run configurar»." }, 503);
+  }
+  const hoy = isoDia(ahora);
+  const uso = await almacen.leerAjuste("ia_uso");
+  const usadas = uso?.dia === hoy && Number.isInteger(uso.n) ? uso.n : 0;
+  if (usadas >= LIMITE_IA_DIA) return json({ error: "Hoy ya le pregunté mucho a la IA. Mañana vuelve a estar." }, 429);
+  await almacen.guardarAjuste("ia_uso", { dia: hoy, n: usadas + 1 });       // cuenta aunque falle: es un intento
+  let salida;
+  try {
+    salida = env.IA_FALSA ? respuestaFalsa(env.IA_FALSA, texto)
+      : textoDe(await env.AI.run(env.MODELO_IA || MODELO_IA,
+        { messages: mensajesIa(texto, ahora), max_tokens: 120, temperature: 0.1 }));
+  } catch (e) {
+    console.error("IA:", e?.message || e);
+    return json({ error: "La IA no respondió. Inténtalo en un rato." }, 502);
+  }
+  const frase = limpiarRespuesta(salida);
+  if (frase && frase.toLowerCase() === texto.toLowerCase()) return json({ frase: null, restantes: LIMITE_IA_DIA - usadas - 1 });
+  return json({ frase, restantes: LIMITE_IA_DIA - usadas - 1 });
 }
 
 // ------------------------------------------------------------ hábitos (v3.28)

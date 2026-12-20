@@ -63,7 +63,8 @@ from config import (ATAJO_HABLAR, CARPETA_RESPALDOS, COLORES, HORA_DESPERTAR, HO
                     FRASES_HABLADAS, HORA_AVISO_PREVIO, SUGERENCIAS_AL_QUEDAR_LIBRE, MINUTOS_PARA_SUGERIR,
                     MINUTOS_PARA_ARRANCAR, RECHAZOS_PARA_APRENDER, DIAS_QUE_RECUERDA_RECHAZOS,
                     MINUTOS_MAS_TARDE, SUGERENCIAS_EN_CELULAR, DESCANSO_TRABAJO, DESCANSO_CLASE, AVISO_DESPERTAR,
-                    AVISO_DESPERTAR_EN_CELULAR, INSISTIR, REPASO_PENDIENTES)
+                    AVISO_DESPERTAR_EN_CELULAR, INSISTIR, REPASO_PENDIENTES, RESUMEN_AL_VOLVER, IA_DE_RESPALDO,
+                    MINUTOS_AUSENCIA_RESUMEN)
 from interfaz.actualizador import Actualizador
 from interfaz.asistente_voz import ControladorVoz, NotificadorVoz
 from interfaz.avisos import GestorAvisos, NotificadorCara
@@ -98,6 +99,7 @@ from nucleo.planificador import a_manana, estado_del_dia
 from nucleo.insistencia import (LIMITE_REAVISO, es_ultimo_reaviso, momento_tranquilo, momentos_revision,
                                 reaviso_pendiente, registro_reaviso, resumen_pendientes, revision_pendiente)
 from nucleo.respaldo import hacer_respaldo
+from nucleo.ausencia import describir_ausencia, hubo_ausencia, resumen_ausencia
 from nucleo.saludo import armar_saludo, debe_saludar, mensaje_despertar
 from nucleo.version import Actualizacion, resumen_notas
 from sensores.inactividad import segundos_inactivo
@@ -135,6 +137,10 @@ class Asistente(QObject):
         self.almacen.limpiar_excepciones(date.today())
         self.silencio = self.almacen.leer_ajuste("silencio") == "1"
         self._avisos_en_pausa_hasta: datetime | None = None   # mientras se muestra el saludo
+        # v3.28.1: «mientras no estabas». La última vez que tocaste teclado o mouse (sobrevive a apagar la laptop)
+        self._ultima_presencia = self._leer_presencia()
+        self._presencia_guardada: datetime | None = None
+        self._resumen_desde: datetime | None = None           # volviste: falta mostrar el resumen desde aquí
 
         # --- Interfaz
         self.cara = Cara()
@@ -216,6 +222,10 @@ class Asistente(QObject):
         self.panel.hora_aviso_previo = HORA_AVISO_PREVIO
         if self.nube:
             self.nube.terminado.connect(self._al_sincronizar)
+            # v3.28.2: la IA de respaldo pasa por tu servidor (no hay otra clave ni otra cuenta)
+            self.panel.ia_disponible = IA_DE_RESPALDO
+            self.panel.ia_pedida.connect(self.nube.entender)
+            self.nube.ia_respondio.connect(self.panel.mostrar_ia)
         self.actualizador.encontrada.connect(self._al_encontrar_actualizacion)
         self.actualizador.sin_novedad.connect(self._al_no_haber_actualizacion)
         self.actualizador.descargada.connect(self._al_descargar_actualizacion)
@@ -301,6 +311,8 @@ class Asistente(QObject):
         ahora = datetime.now()
         if self._avisos_en_pausa_hasta and ahora < self._avisos_en_pausa_hasta:
             return                                   # se está mostrando el saludo; avisa en un rato
+        self._notar_presencia(ahora)                 # v3.28.1: antes de avisar, por si vuelves después de un rato
+        self._resumir_ausencia(ahora)
         cerrados = self.almacen.cerrar_eventos_pasados(ahora)   # eventos de días anteriores
         for id_ in cerrados:
             self.avisos.quitar(id_)
@@ -332,6 +344,81 @@ class Asistente(QObject):
             self._cambio_local()                     # que el celular también las borre
         if vencidas or cerrados or contadas or descartadas:
             self.refrescar()
+
+    # ------------------------------------------------------------ mientras no estabas (v3.28.1)
+    def _leer_presencia(self) -> datetime | None:
+        guardada = self.almacen.leer_ajuste("ultima_presencia")
+        try:
+            return datetime.fromisoformat(guardada) if guardada else None
+        except ValueError:
+            return None
+
+    def _guardar_presencia(self):
+        if self._ultima_presencia:
+            self.almacen.guardar_ajuste("ultima_presencia", self._ultima_presencia.isoformat(timespec="seconds"))
+            self._presencia_guardada = self._ultima_presencia
+
+    def _notar_presencia(self, ahora: datetime):
+        """
+        ¿Estás frente a la laptop? (tocaste algo hace menos de 2 min). Si vuelves después de al menos
+        MINUTOS_AUSENCIA_RESUMEN, la cara te mira y queda pendiente el resumen. Se guarda cada 5 min y al
+        cerrar, así también sirve si apagaste la laptop.
+        """
+        inactivo = segundos_inactivo()
+        if inactivo > SEGUNDOS_PARA_ESTAR_PRESENTE:
+            return
+        visto = ahora - timedelta(seconds=inactivo)          # el último toque de verdad, no esta revisión
+        if hubo_ausencia(self._ultima_presencia, visto, timedelta(minutes=MINUTOS_AUSENCIA_RESUMEN)):
+            if self._resumen_desde is None:
+                self._resumen_desde = self._ultima_presencia
+            self.cara.mirar_a_ti()                           # «te vio»
+            log.info("volviste después de %s", ahora - self._ultima_presencia)
+        if not self._ultima_presencia or visto > self._ultima_presencia:
+            self._ultima_presencia = visto
+        if not self._presencia_guardada or ahora - self._presencia_guardada >= timedelta(minutes=5):
+            self._guardar_presencia()
+
+    def _resumir_ausencia(self, ahora: datetime):
+        """
+        Una sola burbuja con lo que venció mientras no estabas y los hábitos con hora que no marcaste, en lugar de
+        una burbuja por cada tarea (al prender la laptop, las vencidas se volvían a avisar una por una). Espera si le
+        estás hablando o estudiando. Si hoy todavía no hubo saludo, no hace falta: el saludo ya cuenta las vencidas.
+        """
+        desde = self._resumen_desde
+        if desde is None:
+            return
+        if not RESUMEN_AL_VOLVER or (SALUDO_ACTIVO and self.almacen.leer_ajuste("ultimo_saludo") != ahora.date().isoformat()):
+            self._resumen_desde = None
+            return
+        if self.voz.dialogo or self.voz.escuchando_orden or self.estudio.activo:
+            return                                   # luego: no interrumpe
+        self._resumen_desde = None
+        hoy = ahora.date()
+        r = resumen_ausencia(self.almacen.pendientes(), self.almacen.habitos(), self.marcas_recientes(hoy), desde, ahora)
+        if not r:
+            return                                   # no pasó nada: no hay nada que contar
+        vencidas = self.almacen.vencidas(ahora)
+        for t in vencidas:                           # el resumen reemplaza a sus burbujas sueltas (y a sus re-avisos)
+            self.almacen.marcar_avisada(t.id)
+            pasados = reaviso_pendiente(t.fecha, None, ahora)
+            if pasados:
+                self.almacen.marcar_reaviso(t.id, registro_reaviso(t.fecha, pasados))
+            if t.id in self.avisos.cola or self.burbuja.tarea_id == t.id:
+                self.avisos.quitar(t.id)
+        lista = [(t.id, t.titulo, f"{t.fecha:%H:%M}" if t.fecha.date() == hoy else f"{t.fecha:%d/%m %H:%M}", True)
+                 for t in r.vencieron[:MAXIMO_LISTA_REPASO]]
+        detalle = [r.detalle] if r.detalle else []
+        if len(r.vencieron) > MAXIMO_LISTA_REPASO:
+            detalle.insert(0, f"Y {len(r.vencieron) - MAXIMO_LISTA_REPASO} más en Ver pendientes.")
+        botones = [("Vencidas a mañana", "vencidas_a_manana")] if vencidas else []
+        botones += [("Ver pendientes" if r.vencieron else "Abrir Hoy", "ver_pendientes"), ("Cerrar", "cerrar")]
+        self.avisos.mostrar_mensaje("Mientras no estabas", r.titulo, botones, ZAFIRO_TINTA_ACENTO, 0, False,
+                                    dibujo="reloj", hora=describir_ausencia(desde, ahora), lista=lista,
+                                    detalle="\n".join(detalle))
+        if not self.silencio and HABLAR_RECORDATORIOS:
+            self.voz.decir(r.hablado(ahora))
+        self.refrescar()
+        log.info("resumen al volver: %d vencidas, %d hábitos", len(r.vencieron), len(r.habitos))
 
     # ------------------------------------------------------------ insistencia (v3.26)
     # (v3.27) el repaso muestra hasta 4 tareas para marcar; el resto, en «Ver pendientes»
@@ -2007,6 +2094,10 @@ class Asistente(QObject):
 
     def salir(self):
         self._cerrado = True
+        try:
+            self._guardar_presencia()                # v3.28.1: para el resumen al volver a prenderla
+        except Exception:
+            log.exception("no se pudo guardar la última presencia")
         if self.estudio.activo:
             self.estudio.terminar()                  # guarda la sesión antes de cerrar
         self.voz.detener()

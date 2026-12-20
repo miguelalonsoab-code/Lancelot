@@ -1,4 +1,4 @@
-# Lancelot — asistente de escritorio · v3.28
+# Lancelot — asistente de escritorio · v3.28.2
 
 Una carita flotante en tu escritorio que te recuerda tus pendientes y te acompaña a estudiar.
 Escribes "mañana 8pm pagar la luz" y a esa hora la cara se pone en alerta,
@@ -9,6 +9,34 @@ te muestra una burbuja y Windows lanza una notificación.
   Anotas tareas escribiendo como en la laptop y te llegan **notificaciones aunque la laptop esté apagada**,
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
+
+## Novedades v3.28.2: IA de respaldo (Cloudflare Workers AI, gratis)
+- Si escribes una **tarea sin fecha** (y no elegiste una en el selector) o una **pregunta que no es un comando**,
+  Lancelot le pide a la IA de tu servidor que **reescriba la frase** como una que entiende:
+  «pagar el cable a fin de mes» → «pagar el cable el 31 de diciembre a las 9»; «qué hábitos me faltan hoy» →
+  «mis hábitos». La frase queda en el campo con su vista previa de siempre: **Enter si está bien, o corrígela**.
+  La IA nunca anota, borra ni completa nada por su cuenta.
+- Funciona igual en la laptop y en el celular. Sin internet, o si la IA no está activada, todo sigue como antes.
+  Una pregunta con «¿…?» que nadie entiende ya no se anota como tarea.
+- Usa Workers AI, incluido en el plan Free de Cloudflare (10.000 Neurons al día; cada pedido gasta unos 7).
+  Además el servidor se pone un tope de 150 pedidos al día. Sin cuenta nueva ni otra clave.
+- **Privacidad:** ese texto sale hacia tu cuenta de Cloudflare. No escribas contraseñas ni datos de pacientes.
+  Se apaga con `IA_DE_RESPALDO = False` en config.py.
+- Hace falta `npm run configurar`: activa la IA en **tu** `wrangler.jsonc` (agrega `"ai": { "binding": "AI" }`)
+  y sube el servidor 2.2 y la app del celular 1.13. El modelo se puede cambiar con la variable `MODELO_IA`.
+
+## Novedades v3.28.1: te mira, y «mientras no estabas»
+- **Te mira**: los ojos siguen al mouse a cualquier distancia (antes, solo a menos de 500 px), así mira hacia donde
+  estás trabajando. Si el mouse se queda quieto más de 6 s, deja de mirarlo y vuelve a mirar a los lados. Con el
+  mouse encima te mira de frente, y cuando te acercas de lejos abre los ojos un poquito («te vio»).
+  Se apaga con `MIRAR_AL_MOUSE = False` en config.py.
+- **Mientras no estabas**: si te alejas de la laptop (o la apagas) al menos 2 horas y vuelves, la cara te mira y
+  aparece **una sola burbuja** con las tareas que vencieron en ese tiempo (con su círculo para marcarlas ahí mismo),
+  los hábitos con hora que quedaron sin marcar y cuántas ya estaban vencidas de antes. Botones **Vencidas a mañana /
+  Ver pendientes / Cerrar**. Antes, al prender la laptop, cada vencida se volvía a avisar en su propia burbuja.
+  Si ese día todavía no te saludó, no aparece: el saludo de la mañana ya cuenta las vencidas.
+  Se ajusta con `RESUMEN_AL_VOLVER` y `MINUTOS_AUSENCIA_RESUMEN` (120) en config.py.
+- Solo cambia la laptop (no hace falta `npm run configurar` por esta versión).
 
 ## Novedades v3.28: hábitos con racha
 - **Anótalos** escribiendo o por voz: «nuevo hábito: lavarme los dientes a las 6», «hábito: desayunar de lunes a

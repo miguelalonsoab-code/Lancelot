@@ -30,12 +30,19 @@ const api = async (ruta, { metodo = "GET", cuerpo, clave = CLAVE } = {}) => {
   return { estado: r.status, datos: await r.json().catch(() => null) };
 };
 
+// v3.28.2: en local no hay Workers AI; el servidor responde con esta tabla (texto → lo que «diría» la IA)
+const IA_FALSA = {
+  "recuérdame pagar el cable a fin de mes": "<think>\n</think>\n«pagar el cable el 31 de diciembre a las 9».",
+  "jajaja": "NADA",
+};
+
 before(async () => {
   const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
   const jwk = await crypto.subtle.exportKey("jwk", par.privateKey);
   const publica = b64url(await crypto.subtle.exportKey("raw", par.publicKey));
   writeFileSync(join(carpeta, ".dev.vars"),
-    `CLAVE=${CLAVE}\nVAPID_PUBLICA=${publica}\nVAPID_PRIVADA=${jwk.d}\nPERMITIR_PUSH_LOCAL=1\nMINUTOS_MAS_TARDE=0\n`);
+    `CLAVE=${CLAVE}\nVAPID_PUBLICA=${publica}\nVAPID_PRIVADA=${jwk.d}\nPERMITIR_PUSH_LOCAL=1\nMINUTOS_MAS_TARDE=0\n` +
+    `IA_FALSA='${JSON.stringify(IA_FALSA)}'\n`);
 
   const r = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", "lancelot", "--local", "--persist-to", carpeta],
     { encoding: "utf8", shell: process.platform === "win32", env: { ...process.env, CI: "1" } });
@@ -78,7 +85,7 @@ const ahora = () => ahoraEn("America/Lima");
 test("sin clave no se puede leer nada", async () => {
   assert.equal((await api("/api/tareas", { clave: "otra" })).estado, 401);
   const estado = await api("/api/estado", { clave: "" });
-  assert.deepEqual(estado.datos, { ok: true, version: "2.1", configurado: true });
+  assert.deepEqual(estado.datos, { ok: true, version: "2.2", configurado: true });
 });
 
 test("agregar con texto libre, preguntar lo que falta y listar", async () => {
@@ -702,4 +709,19 @@ test("v3.28: hábitos — acciones validadas, aviso a su hora una vez (no si la 
   assert.equal((await (await boton(n.firmas.habito)).json()).mensaje, "✓ Lavarme los dientes");
   const { acciones } = (await api("/api/contexto")).datos;
   assert.deepEqual(acciones.at(-1).datos, { id: 7, dia: hoy, hecho: true });
+});
+
+test("v3.28.2: /api/ia reescribe la frase, limpia la respuesta y valida el texto", async () => {
+  const pedir = (cuerpo) => api("/api/ia", { metodo: "POST", cuerpo });
+  const r = await pedir({ texto: "  recuérdame pagar el cable   a fin de mes " });
+  assert.equal(r.estado, 200);
+  assert.equal(r.datos.frase, "pagar el cable el 31 de diciembre a las 9");
+  assert.ok(Number.isInteger(r.datos.restantes) && r.datos.restantes < 150);
+  assert.equal((await pedir({ texto: "jajaja" })).datos.frase, null);
+  assert.equal((await pedir({ texto: "algo que la IA no sabe" })).datos.frase, null);
+  for (const malo of [{}, { texto: "" }, { texto: 5 }, { texto: "x".repeat(201) }]) {
+    assert.equal((await pedir(malo)).estado, 400, JSON.stringify(malo).slice(0, 40));
+  }
+  const sinClave = await fetch(BASE + "/api/ia", { method: "POST", body: JSON.stringify({ texto: "hola" }) });
+  assert.equal(sinClave.status, 401);
 });

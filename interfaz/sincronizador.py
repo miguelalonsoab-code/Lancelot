@@ -55,6 +55,7 @@ def leer_configuracion(ruta: Path) -> tuple[str, str] | None:
 
 class Sincronizador(QObject):
     terminado = Signal(object)            # Resultado
+    ia_respondio = Signal(str, object)    # v3.28.2: (texto, {"frase": … | None} o {"error": …})
 
     def __init__(self, url: str, clave: str, version: str):
         super().__init__()
@@ -97,10 +98,33 @@ class Sincronizador(QObject):
             self.ocupado = False
         self.terminado.emit(resultado)
 
-    def pedir(self, cuerpo: dict) -> dict:
+    def entender(self, texto: str):
+        """v3.28.2: le pide a la IA del servidor que reescriba la frase (en segundo plano; responde por ia_respondio)."""
+        threading.Thread(target=self._entender, args=(texto,), daemon=True, name="ia").start()
+
+    def _entender(self, texto: str):
+        try:
+            respuesta = self.pedir_ia(texto)
+        except urllib.error.HTTPError as e:
+            try:
+                error = json.load(e).get("error")
+            except Exception:
+                error = None
+            respuesta = {"error": error or f"El servidor respondió con un error ({e.code})."}
+            log.info("ia: HTTP %s", e.code)
+        except Exception as e:
+            log.info("ia: sin conexión (%s)", e)
+            respuesta = {"error": "Sin conexión con el servidor."}
+        self.ia_respondio.emit(texto, respuesta)
+
+    def pedir_ia(self, texto: str) -> dict:
+        """Separado para poder reemplazarlo en las pruebas."""
+        return self.pedir({"texto": texto}, ruta="/api/ia")
+
+    def pedir(self, cuerpo: dict, ruta: str = "/api/sync") -> dict:
         """Separado para poder reemplazarlo en las pruebas."""
         pedido = urllib.request.Request(
-            self.url + "/api/sync", data=json.dumps(cuerpo).encode("utf-8"), method="POST",
+            self.url + ruta, data=json.dumps(cuerpo).encode("utf-8"), method="POST",
             headers={"Authorization": f"Bearer {self.clave}", "Content-Type": "application/json",
                      "User-Agent": f"Lancelot/{self.version}"})
         with urllib.request.urlopen(pedido, timeout=20) as r:

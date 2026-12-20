@@ -141,6 +141,16 @@ REGLAS = [
 _COMPILADAS = [(re.compile(p), a, t) for p, a, t in REGLAS]
 
 
+# v3.28.2: frases que parecen una pregunta. Si no son un comando, no se anotan como tarea («Qué tengo» para
+# mañana): se le pasan a la IA de respaldo, que las reescribe como un comando o dice que no hay ninguno.
+_PREGUNTA = re.compile(r"^(?:que|cuando|cuanto|cuanta|cuantos|cuantas|como|donde|cual|cuales|tengo algo|hay algo)\b")
+
+
+def parece_pregunta(texto: str) -> bool:
+    t = texto.strip()
+    return t.startswith("¿") or t.endswith("?") or bool(_PREGUNTA.match(normalizar(t)))
+
+
 def interpretar_comando(texto: str) -> Comando | None:
     # 'original' y 't' tienen el mismo largo (normalizar no cambia la cantidad de letras):
     # lo encontrado en 't' se puede recortar de 'original' con sus tildes y mayúsculas.
