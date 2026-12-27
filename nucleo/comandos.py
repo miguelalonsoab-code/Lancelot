@@ -41,6 +41,11 @@ SINONIMOS_CATEGORIA = {"clase": "clase", "clases": "clase", "curso": "clase", "t
 # (patrón, acción, qué capturan los grupos: None | "minutos" | "texto" | "dos_textos" |
 #  "sitio_navegador" | "busqueda")
 REGLAS = [
+    # Visión board (v3.29): «mis metas», «nueva meta: aprobar el ciclo», «mi meta de hoy».
+    # Van primero para que «abre mis metas» no busque un programa con ese nombre
+    (r"^(?:(?:abre |abrir |ver |muestrame |muestra )?(?:mi vision|mis metas)|vision board|vision)$", "vision", None),
+    (r"^(?:(?:cual es )?(?:mi|la) meta (?:de hoy|del dia)|meta (?:de hoy|del dia))$", "meta_dia", None),
+    (r"^(?:nueva meta|meta nueva|agrega(?:r)? (?:la |una )?meta|anota (?:la |una )?meta)\s*:?\s+(.+)$", "meta_nueva", "original"),
     (r"^" + _PREFIJO + r"(?:modo )?(?:estudio|estudiar|enfoque|concentracion|pomodoro)"
      r"(?: (?:de |por )?(\d{1,3})(?: ?(?:min|mins|minutos))?)?$", "estudio", "minutos"),
     (r"^(?:a estudiar|vamos a estudiar|hora de estudiar)$", "estudio", None),

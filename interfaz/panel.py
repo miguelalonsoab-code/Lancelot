@@ -40,6 +40,7 @@ from interfaz.hoy import Avatar, PantallaHoy
 from interfaz.iconos import icono, icono_dos_estados, pixmap
 from interfaz.tema import ZAFIRO, familia
 from interfaz.semana_cal import SemanaCalendario
+from interfaz.vision import PantallaVision
 from nucleo.almacen import Tarea
 from nucleo.comandos import Comando, interpretar_comando, parece_pregunta
 from nucleo.estadisticas import ResumenSemana, describir_semana, rango
@@ -82,6 +83,9 @@ DESCRIPCION_COMANDO = {
     "categoria": "marcar «{texto}» como {destino}",
     "sugerir": "sugerirte qué hacer en tus horas libres",
     "actividad_hecha": "anotar que hiciste «{texto}» (cuenta para tu meta)",
+    "vision": "abrir tu visión",
+    "meta_dia": "decirte tu meta de hoy",
+    "meta_nueva": "agregar la meta «{texto}»",
     "habitos": "ver cómo van tus hábitos",
     "habito_nuevo": "agregar el hábito «{texto}»",
     "habito_borrar": "borrar el hábito «{texto}»",
@@ -208,8 +212,8 @@ QScrollBar::sub-page:vertical {{ background: none; height: 0; }}
 
 
 SECCIONES = [("Hoy", "casa"), ("Tareas", "lista"), ("Calendario", "calendario"), ("Horario", "reloj"),
-             ("Estudio", "libro"), ("Perfil", "usuario")]                 # v3.27: la barra lateral, en este orden
-INDICE = {"Tareas": 0, "Estudio": 1, "Horario": 2, "Perfil": 3, "Calendario": 4, "Hoy": 5}   # pestañas por dentro
+             ("Estudio", "libro"), ("Visión", "montana"), ("Perfil", "usuario")]                 # v3.27: la barra lateral, en este orden
+INDICE = {"Tareas": 0, "Estudio": 1, "Horario": 2, "Perfil": 3, "Calendario": 4, "Hoy": 5, "Visión": 6}   # pestañas por dentro
 
 
 def _con_desplazamiento(pagina: QWidget) -> QScrollArea:
@@ -631,6 +635,10 @@ class Panel(QWidget):
         self.pantalla_hoy.reprogramar.connect(self._abrir_menu_reprogramar)
         self.pantalla_hoy.ver_tareas.connect(lambda: self.pestanas.setCurrentIndex(INDICE["Tareas"]))
         self.pestanas.addTab(self.pantalla_hoy, "Hoy")
+        # --- Visión (v3.29), índice 6: el asistente se conecta a sus señales
+        self.pantalla_vision = PantallaVision()
+        self.pantalla_hoy.ver_meta.connect(self.ver_vision)
+        self.pestanas.addTab(self.pantalla_vision, "Visión")
         self.pestanas.tabBar().hide()
         self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
 
@@ -686,7 +694,7 @@ class Panel(QWidget):
             b.setIcon(icono_dos_estados(dibujo, ZAFIRO["tinta_suave"], ZAFIRO["tinta"], 20))
             b.setIconSize(QSize(20, 20))
             b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-            b.setFixedSize(64, 58)
+            b.setFixedSize(64, 54)                       # v3.29: 7 secciones entran en el alto mínimo (520)
             b.setAccessibleName(nombre)
             indice = INDICE[nombre]
             b.clicked.connect(lambda _=False, i=indice: self.pestanas.setCurrentIndex(i))
@@ -959,6 +967,12 @@ class Panel(QWidget):
     # ----------------------------------------------------------------- perfil
     def ver_perfil(self):
         self.pestanas.setCurrentIndex(3)
+        self.abrir()
+
+    def ver_vision(self, meta: int | None = None):
+        """v3.29: abre el tablero, o una meta por dentro."""
+        self.pestanas.setCurrentIndex(INDICE["Visión"])
+        self.pantalla_vision.ver_lista() if meta is None else self.pantalla_vision.ver_meta(meta)
         self.abrir()
 
     # ------------------------------------------------------------ hábitos (v3.28)

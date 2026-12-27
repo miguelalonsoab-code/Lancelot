@@ -1566,6 +1566,70 @@
  ],
  "comandos": [
   {
+   "texto": "mis metas",
+   "comando": {
+    "accion": "vision",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Muéstrame mi visión",
+   "comando": {
+    "accion": "vision",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "¿Cuál es mi meta de hoy?",
+   "comando": {
+    "accion": "meta_dia",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Nueva meta: Aprobar todo el ciclo 2027-1",
+   "comando": {
+    "accion": "meta_nueva",
+    "minutos": null,
+    "texto": "Aprobar todo el ciclo 2027-1",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "meta de estudio 90 minutos",
+   "comando": {
+    "accion": "meta_estudio",
+    "minutos": null,
+    "texto": "90 minutos",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "nueva metadona",
+   "comando": null
+  },
+  {
+   "texto": "abre mis metas",
+   "comando": {
+    "accion": "vision",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
    "texto": "nuevo hábito: lavarme los dientes todos los días a las 6",
    "comando": {
     "accion": "habito_nuevo",

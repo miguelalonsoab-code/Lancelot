@@ -1,4 +1,4 @@
-# Lancelot — asistente de escritorio · v3.28.2
+# Lancelot — asistente de escritorio · v3.29
 
 Una carita flotante en tu escritorio que te recuerda tus pendientes y te acompaña a estudiar.
 Escribes "mañana 8pm pagar la luz" y a esa hora la cara se pone en alerta,
@@ -9,6 +9,24 @@ te muestra una burbuja y Windows lanza una notificación.
   Anotas tareas escribiendo como en la laptop y te llegan **notificaciones aunque la laptop esté apagada**,
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
+
+## Novedades v3.29: visión board (laptop)
+- Sección nueva **Visión**: tus metas del año (hasta 8 activas) en cuatro áreas —Estudios, Salud, Trabajo y Personal—
+  con foto, avance y próximo paso. La primera vez te guía con tres preguntas: qué quieres, qué te frena y qué harás.
+- Cada meta sigue el método **WOOP**: deseo, resultado, obstáculo y un plan «si pasa X, entonces hago Y».
+- **Enlázala** a hábitos y tareas: el anillo sale de ahí. Un hábito aporta su constancia de los últimos 30 días y una
+  tarea, todo o nada. Sin nada enlazado muestra «–»: no se inventa un número.
+- **Meta del día**: una sola, en *Hoy* y en el saludo. Rota cada mañana; con **Fijar** se queda la que elijas hasta
+  que toques **Soltar**. «Otra meta» pasa a la siguiente.
+- **Fotos**: clic en el recuadro o suelta un archivo. Se guarda una copia reducida en la carpeta `vision`, junto a
+  tu base de datos; tu original no se toca. La copia de seguridad diaria guarda la base de datos, **no las fotos**.
+- Comandos: «mis metas», «mi meta de hoy», «nueva meta: aprobar el ciclo».
+- Las metas viven solo en la laptop (en el celular, v3.31).
+- **Corregida la IA de respaldo:** Cloudflare retiró el 20/11/2026 el modelo que usaba la v3.28.2, así que no podía
+  responder. Ahora usa `gemma-4-26b-a4b-it` y, si falla o lo retiran, `glm-4.7-flash` (cada pedido gasta unos 10 Neurons).
+- **Hace falta `npm run configurar`**: sube el servidor 2.3 con ese arreglo y la app 1.14 del celular, que reconoce
+  «mis metas» y te avisa que es de la laptop.
+- Corregido: una burbuja con detalle largo podía quedar con el texto debajo de los botones.
 
 ## Novedades v3.28.2: IA de respaldo (Cloudflare Workers AI, gratis)
 - Si escribes una **tarea sin fecha** (y no elegiste una en el selector) o una **pregunta que no es un comando**,
@@ -575,6 +593,7 @@ nucleo/                  lógica pura, sin interfaz
   interprete.py          texto en español -> título + fecha + repetición + ¿tarea o evento?
   aprendizaje.py         aprende de tus correcciones Tarea/Evento
   horario.py             tu horario fijo ("de lunes a viernes de 9 a 6 trabajo") y tus horas libres
+  vision.py              visión board: áreas, avance, próximo paso y meta del día
   perfil.py              tu perfil: horas de sueño, meta de estudio y actividades
   planificador.py        repeticiones, avisos anticipados de eventos y "ánimo" de la cara
   pomodoro.py            máquina de estados del pomodoro (sin reloj propio: fácil de probar)
@@ -612,6 +631,8 @@ interfaz/                todo lo visual (PySide6)
   actualizador.py        buscar, descargar (verificando) e instalar versiones nuevas
   sincronizador.py       sincronización con el servidor (y el celular), en segundo plano
   app.py                 director: crea las piezas, tareas, comandos, estado de la cara, menú
+  vision.py              visión board: tablero, meta, formulario y guía de tres pasos
+  gestor_vision.py       une la visión con la base de datos, las fotos y los comandos
   avisos.py              qué muestra la burbuja y en qué orden (tareas primero, mensajes después)
   asistente_voz.py       oír, hablar, diálogo, abrir apps y páginas, apodos
 tests/                   pruebas: núcleo, estudio, voz e integración del asistente completo

@@ -151,6 +151,7 @@ class GestorAvisos:
             "agendar_plan": self.a.agendar_plan,          # v3.16: sugerencias
             "ver_pendientes": self.a.abrir_panel,         # v3.26: repaso de pendientes
             "vencidas_a_manana": self.a.reprogramar_vencidas,
+            "otra_meta": lambda: self.a.vision.decir_del_dia(saltar=True),    # v3.29
             "sugerencia_si": self.a.aceptar_sugerencia,
             "sugerencia_no": self.a.rechazar_sugerencia,
             "sugerencia_luego": self.a.posponer_sugerencia,

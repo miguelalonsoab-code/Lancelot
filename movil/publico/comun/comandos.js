@@ -29,6 +29,11 @@ export const SINONIMOS_CATEGORIA = { clase: "clase", clases: "clase", curso: "cl
 
 // [patrón, acción, qué capturan los grupos]
 const REGLAS = [
+  // v3.29: visión board (por ahora, solo en la laptop)
+  ["^(?:(?:abre |abrir |ver |muestrame |muestra )?(?:mi vision|mis metas)|vision board|vision)$", "vision", null],
+  ["^(?:(?:cual es )?(?:mi|la) meta (?:de hoy|del dia)|meta (?:de hoy|del dia))$", "meta_dia", null],
+  [String.raw`^(?:nueva meta|meta nueva|agrega(?:r)? (?:la |una )?meta|anota (?:la |una )?meta)\s*:?\s+(.+)$`,
+    "meta_nueva", "original"],
   ["^" + PREFIJO + String.raw`(?:modo )?(?:estudio|estudiar|enfoque|concentracion|pomodoro)(?: (?:de |por )?(\d{1,3})(?: ?(?:min|mins|minutos))?)?$`, "estudio", "minutos"],
   ["^(?:a estudiar|vamos a estudiar|hora de estudiar)$", "estudio", null],
   ["^(?:pausa|pausar|pausalo|para un rato|espera)$", "pausa", null],

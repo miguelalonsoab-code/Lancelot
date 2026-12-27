@@ -85,7 +85,7 @@ const ahora = () => ahoraEn("America/Lima");
 test("sin clave no se puede leer nada", async () => {
   assert.equal((await api("/api/tareas", { clave: "otra" })).estado, 401);
   const estado = await api("/api/estado", { clave: "" });
-  assert.deepEqual(estado.datos, { ok: true, version: "2.2", configurado: true });
+  assert.deepEqual(estado.datos, { ok: true, version: "2.3", configurado: true });
 });
 
 test("agregar con texto libre, preguntar lo que falta y listar", async () => {

@@ -243,6 +243,7 @@ class Burbuja(QWidget):
             capa.addWidget(etiqueta, 1)
             capa.addWidget(hora)
             self.capa_lista.addWidget(fila)
+            fila.show()
             self.filas_lista.append((id_, marcar, etiqueta))
 
     def _marcar(self, id_: int, boton: QPushButton, etiqueta: QLabel):
@@ -270,6 +271,7 @@ class Burbuja(QWidget):
                     b.setIcon(icono("check", ZAFIRO["sobre_acento"], 13))
             b.clicked.connect(funcion)
             self.fila_botones.addWidget(b)
+            b.show()                                   # v3.29: si la burbuja ya se veía, Qt los mostraba después de medir
         self.fila_botones.addStretch()                 # v3.27: botones a la izquierda, a su tamaño
 
     def _mostrar_junto_a(self, junto_a: QRect):
@@ -278,10 +280,19 @@ class Burbuja(QWidget):
         # v3.27: en dos pasadas: primero el tamaño de la burbuja, luego el alto de cada texto para el ancho que le tocó
         for etiqueta in (self.titulo, self.extra):
             etiqueta.setMinimumHeight(0)
-        self.adjustSize()
-        for etiqueta in (self.titulo, self.extra):
-            ancho = min(etiqueta.maximumWidth(), self.tarjeta.width() - 32)
-            etiqueta.setMinimumHeight(etiqueta.heightForWidth(ancho) if etiqueta.text() else 0)
+            etiqueta.ensurePolished()               # v3.29: con su letra ya puesta; si no, se mide con la de por defecto
+        # v3.29: el ancho se toma del que Qt propone (sizeHint), no del que tiene ahora: si la burbuja ya se veía,
+        # todavía es el del mensaje anterior. Fijar los altos puede angostarla, así que se repite hasta que se quede quieta
+        antes = None
+        for _ in range(4):
+            self.layout().activate()
+            ancho = self.sizeHint().width() - 2 * MARGEN_SOMBRA - 34               # márgenes 16+16 y borde 1+1
+            if ancho == antes:
+                break
+            antes = ancho
+            for etiqueta in (self.titulo, self.extra):
+                alto = etiqueta.heightForWidth(min(etiqueta.maximumWidth(), ancho)) if etiqueta.text() else 0
+                etiqueta.setMinimumHeight(alto)
         self.adjustSize()
         self.reposicionar(junto_a)
         self.show()

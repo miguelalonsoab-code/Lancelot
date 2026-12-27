@@ -189,6 +189,30 @@ class Almacen:
                 PRIMARY KEY (habito_id, dia)
             );
 
+            -- Visión board (v3.29): una fila por meta, con sus partes WOOP. La foto va en la carpeta vision/
+            CREATE TABLE IF NOT EXISTS vision_metas (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                titulo        TEXT NOT NULL,
+                area          TEXT NOT NULL DEFAULT 'personal', -- estudios | salud | trabajo | personal
+                deseo         TEXT NOT NULL DEFAULT '',
+                resultado     TEXT NOT NULL DEFAULT '',
+                obstaculo     TEXT NOT NULL DEFAULT '',
+                plan_si       TEXT NOT NULL DEFAULT '',
+                plan_entonces TEXT NOT NULL DEFAULT '',
+                fecha         TEXT,                    -- 'YYYY-MM-DD' (para cuándo) o NULL
+                imagen        TEXT,                    -- nombre del archivo, o NULL
+                cumplida      TEXT,                    -- 'YYYY-MM-DD' o NULL si sigue activa
+                creada        TEXT NOT NULL
+            );
+
+            -- Qué hábitos y tareas mueven cada meta
+            CREATE TABLE IF NOT EXISTS vision_enlaces (
+                meta_id INTEGER NOT NULL,
+                tipo    TEXT NOT NULL,                 -- 'habito' | 'tarea'
+                ref     INTEGER NOT NULL,              -- id del hábito o de la tarea
+                PRIMARY KEY (meta_id, tipo, ref)
+            );
+
             -- Sugerencias que rechazaste ("Ahora no", v3.16): para aprender en qué momento no te sirven
             CREATE TABLE IF NOT EXISTS sugerencias_rechazadas (
                 nombre  TEXT NOT NULL,                 -- clave: 'gimnasio', 'estudiar'
@@ -660,6 +684,7 @@ class Almacen:
     def borrar_habito(self, id_: int) -> bool:
         cur = self.con.execute("DELETE FROM habitos WHERE id = ?", (id_,))
         self.con.execute("DELETE FROM habitos_marcas WHERE habito_id = ?", (id_,))
+        self.con.execute("DELETE FROM vision_enlaces WHERE tipo = 'habito' AND ref = ?", (id_,))     # v3.29
         self.con.commit()
         return cur.rowcount > 0
 
@@ -680,6 +705,61 @@ class Almacen:
                                   (desde.isoformat(), hasta.isoformat())):
             salida.setdefault(f["habito_id"], set()).add(date.fromisoformat(f["dia"]))
         return salida
+
+    # ---------------------------------------------------------------- visión board (v3.29)
+    # Meta se importa dentro: nucleo/vision.py usa Tarea, que vive en este archivo.
+    def guardar_meta(self, m):
+        """Agrega la meta (si no tiene id) o guarda sus cambios. Devuelve la meta con su id."""
+        valores = {"titulo": m.titulo, "area": m.area, "deseo": m.deseo, "resultado": m.resultado,
+                   "obstaculo": m.obstaculo, "plan_si": m.plan_si, "plan_entonces": m.plan_entonces,
+                   "fecha": m.fecha.isoformat() if m.fecha else None, "imagen": m.imagen,
+                   "cumplida": m.cumplida.isoformat() if m.cumplida else None, "creada": m.creada.isoformat()}
+        if m.id is None:
+            cur = self.con.execute(f"INSERT INTO vision_metas ({', '.join(valores)}) "
+                                   f"VALUES ({', '.join('?' * len(valores))})", tuple(valores.values()))
+            m.id = cur.lastrowid
+        else:
+            self.con.execute(f"UPDATE vision_metas SET {', '.join(f'{k} = ?' for k in valores)} WHERE id = ?",
+                             (*valores.values(), m.id))
+        self.con.commit()
+        return m
+
+    def metas(self) -> list:
+        from nucleo.vision import Meta
+        return [Meta(f["titulo"], f["area"], f["deseo"], f["resultado"], f["obstaculo"], f["plan_si"], f["plan_entonces"],
+                     date.fromisoformat(f["fecha"]) if f["fecha"] else None, f["imagen"],
+                     date.fromisoformat(f["cumplida"]) if f["cumplida"] else None, date.fromisoformat(f["creada"]), f["id"])
+                for f in self.con.execute("SELECT * FROM vision_metas ORDER BY id").fetchall()]
+
+    def borrar_meta(self, id_: int) -> bool:
+        """Borra la meta y sus enlaces; los hábitos y tareas quedan."""
+        cur = self.con.execute("DELETE FROM vision_metas WHERE id = ?", (id_,))
+        self.con.execute("DELETE FROM vision_enlaces WHERE meta_id = ?", (id_,))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    def enlazar(self, meta_id: int, tipo: str, ref: int, enlazar: bool = True):
+        if enlazar:
+            self.con.execute("INSERT OR IGNORE INTO vision_enlaces (meta_id, tipo, ref) "
+                             "SELECT id, ?, ? FROM vision_metas WHERE id = ?", (tipo, ref, meta_id))
+        else:
+            self.con.execute("DELETE FROM vision_enlaces WHERE meta_id = ? AND tipo = ? AND ref = ?", (meta_id, tipo, ref))
+        self.con.commit()
+
+    def enlaces(self) -> dict[int, dict[str, list[int]]]:
+        """{meta: {'habito': [ids], 'tarea': [ids]}}"""
+        salida: dict[int, dict[str, list[int]]] = {}
+        for f in self.con.execute("SELECT meta_id, tipo, ref FROM vision_enlaces ORDER BY rowid"):
+            salida.setdefault(f["meta_id"], {"habito": [], "tarea": []})[f["tipo"]].append(f["ref"])
+        return salida
+
+    def tareas_enlazadas(self) -> dict[int, tuple[Tarea, date | None]]:
+        """{id: (tarea, día en que la completaste)} de las enlazadas a alguna meta, sin contar las eliminadas."""
+        filas = self.con.execute("SELECT * FROM tareas WHERE borrada = 0 AND id IN "
+                                 "(SELECT ref FROM vision_enlaces WHERE tipo = 'tarea')").fetchall()
+        return {f["id"]: (self._a_tarea(f),
+                          datetime.strptime(f["completada"], FORMATO).date()
+                          if f["estado"] == "hecha" and f["completada"] else None) for f in filas}
 
     def rechazar_sugerencia(self, nombre: str, dia: date, momento: str):
         self.con.execute("INSERT INTO sugerencias_rechazadas (nombre, dia, momento) VALUES (?, ?, ?)",

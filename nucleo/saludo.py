@@ -82,10 +82,11 @@ def mensaje_despertar(ahora: datetime, despertar: time, rutina: int, nombre: str
 
 
 def armar_saludo(ahora: datetime, pendientes: list[Tarea], racha: int, nombre: str,
-                 max_lista: int = 4, libres: list | None = None, sugerencia=None) -> Saludo:
+                 max_lista: int = 4, libres: list | None = None, sugerencia=None, meta=None) -> Saludo:
     """
     libres: tus horas libres de hoy [(inicio, fin)] si anotaste tu horario (None = no se menciona).
     sugerencia: la primera Sugerencia del plan de hoy (nucleo/recomendador.py), o None.
+    meta: tu meta del día (nucleo/vision.py, v3.29), o None. Una sola, con su plan: no un discurso.
     """
     saludo = momento_del_dia(ahora.hour)
     vencidas = [t for t in pendientes if t.fecha <= ahora and not t.es_evento]
@@ -125,6 +126,9 @@ def armar_saludo(ahora: datetime, pendientes: list[Tarea], racha: int, nombre: s
     if racha >= 2:
         lineas.append(f"Racha de estudio: {racha} días. ¡Que no se corte!")
         frases.append(f"Llevas {racha} días seguidos estudiando. ¡Que no se corte!")
+    if meta is not None:
+        lineas.append(f"Tu meta de hoy: {meta.titulo}" + (f"\n{meta.plan}" if meta.plan else ""))
+        frases.append(f"Tu meta de hoy es: {meta.titulo}.")
     return Saludo(f"{saludo}, {nombre}", "\n".join(lineas), " ".join(frases))
 
 

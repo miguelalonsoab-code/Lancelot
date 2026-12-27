@@ -2,7 +2,7 @@
 // ejemplo que se le enseña a la IA lo entienda de verdad el intérprete del celular.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FORMAS_COMANDO, FORMAS_TAREA, limpiarRespuesta, mensajesIa, respuestaFalsa, textoDe } from "../src/ia.js";
+import { FORMAS_COMANDO, FORMAS_TAREA, MODELOS_IA, limpiarRespuesta, mensajesIa, preguntarIa, respuestaFalsa, textoDe } from "../src/ia.js";
 import { interpretarComando, parecePregunta } from "../publico/comun/comandos.js";
 import { interpretar } from "../publico/comun/interprete.js";
 
@@ -60,4 +60,25 @@ test("parecePregunta", () => {
   for (const f of ["pagar la luz mañana", "queso para la cena", "comprar pan a las 5", "llamar a quique"]) {
     assert.ok(!parecePregunta(f), f);
   }
+});
+
+test("si retiran un modelo, responde el siguiente", async () => {
+  const pedidos = [];
+  const con = (respuestas) => async (modelo, pedido) => {
+    pedidos.push(modelo);
+    assert.equal(pedido.chat_template_kwargs.enable_thinking, false);
+    const r = respuestas[modelo];
+    if (r === undefined) throw new Error(`5028: ${modelo} was deprecated`);
+    return { choices: [{ message: { content: r } }] };
+  };
+  const [primero, segundo] = MODELOS_IA;
+  assert.equal(await preguntarIa(con({ [primero]: "mis hábitos" }), []), "mis hábitos");
+  assert.deepEqual(pedidos.splice(0), [primero]);                                  // si el primero va, no gasta otro
+  assert.equal(await preguntarIa(con({ [segundo]: "mis hábitos" }), []), "mis hábitos");
+  assert.equal(await preguntarIa(con({ [primero]: " ", [segundo]: "NADA" }), []), "NADA");
+  pedidos.length = 0;
+  assert.equal(await preguntarIa(con({ [primero]: "ok" }), [], "@cf/otro"), "ok");  // MODELO_IA primero, y de respaldo la lista
+  assert.deepEqual(pedidos, ["@cf/otro", primero]);
+  await assert.rejects(preguntarIa(con({}), []), /5028/);
+  assert.ok(!MODELOS_IA.includes("@cf/qwen/qwen3-30b-a3b-fp8"));                   // retirado el 20/11/2026
 });

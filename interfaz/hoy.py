@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (QBoxLayout, QFrame, QHBoxLayout, QLabel, QProgres
 from config import COLORES
 from interfaz.iconos import icono
 from interfaz.tema import ZAFIRO as Z, familia
+from interfaz.vision import COLOR_AREA, Anillo, _chip
 from nucleo.almacen import Tarea
 from nucleo.interprete import describir_atraso, describir_fecha
 
@@ -139,6 +140,9 @@ class PantallaHoy(QScrollArea):
     completar = Signal(int)
     marcar_habito = Signal(int)            # v3.28: el círculo de hoy de un hábito (marca o desmarca)
     nuevo_habito = Signal()                # «+ Nuevo hábito»
+    ver_meta = Signal(int)                 # v3.29: tarjeta «Meta del día»
+    fijar_meta = Signal(int, bool)         # fijarla (se queda) o soltarla (vuelve a rotar)
+    otra_meta = Signal()
     reprogramar = Signal(object, object)   # tarea, botón: abre el mismo menú de la sección Tareas («En 1 hora»…)
     ver_tareas = Signal()
 
@@ -201,6 +205,20 @@ class PantallaHoy(QScrollArea):
         c.addStretch()
         izquierda.addWidget(tarjeta, 1)
 
+        # --- Meta del día (v3.29): una sola, con su próximo paso. Sin metas anotadas, la tarjeta no aparece
+        self.tarjeta_meta, c = _tarjeta()
+        cabecera = QHBoxLayout()
+        cabecera.addWidget(_sobre("Meta del día"))
+        cabecera.addStretch()
+        self.capa_area_meta = QHBoxLayout()
+        cabecera.addLayout(self.capa_area_meta)
+        c.addLayout(cabecera)
+        self.capa_meta = QVBoxLayout()
+        self.capa_meta.setSpacing(6)
+        c.addLayout(self.capa_meta)
+        self.tarjeta_meta.hide()
+        derecha.addWidget(self.tarjeta_meta)
+
         # --- Hábitos de hoy (v3.28): una fila por hábito con los 7 días de la semana; el de hoy se marca con clic
         tarjeta, c = _tarjeta()
         cabecera = QHBoxLayout()
@@ -244,6 +262,8 @@ class PantallaHoy(QScrollArea):
 
         self._siguiente: Tarea | None = None
         self.textos_habitos: list[str] = []
+        self._meta_pintada = None
+        self.texto_meta = ""
         self.textos: list[str] = []          # lo último que se escribió en las filas (para las pruebas)
 
     # ------------------------------------------------------------------ disposición
@@ -348,6 +368,51 @@ class PantallaHoy(QScrollArea):
             self.capa_habitos.addLayout(fila)
             self.textos_habitos.append(f"{f['nombre']} · {f['racha']} · " + "".join(
                 {"hecho": "●", "hoy": "◌", "falta": "○", "futuro": "·", "no_toca": "-"}[e] for e in f["semana"]))
+
+    def mostrar_meta(self, f, varias: bool):
+        """v3.29. f: la Ficha de la meta del día (interfaz/vision.py) o None; varias: hay más de una para rotar."""
+        clave = (repr(f), varias)
+        if clave == self._meta_pintada:
+            return
+        self._meta_pintada = clave
+        self.tarjeta_meta.setVisible(f is not None)
+        _limpiar(self.capa_meta)
+        _limpiar(self.capa_area_meta)
+        if f is None:
+            return
+        m = f.meta
+        self.capa_area_meta.addWidget(_chip(m.area))
+        fila = QHBoxLayout()
+        fila.setSpacing(12)
+        fila.addWidget(Anillo(f.avance, COLOR_AREA[m.area], 44), 0, Qt.AlignTop)
+        textos = QVBoxLayout()
+        textos.setSpacing(2)
+        textos.addWidget(QLabel(m.titulo, objectName="h_titulo", wordWrap=True, textFormat=Qt.PlainText))
+        if m.resultado:
+            textos.addWidget(QLabel(f"Por qué: {m.resultado}", objectName="texto_suave", wordWrap=True, textFormat=Qt.PlainText))
+        paso = f"{f.paso} · {f.cuando}" if f.paso else "Enlaza un hábito o una tarea para que avance"
+        textos.addWidget(QLabel(paso, objectName="d_nombre", wordWrap=True, textFormat=Qt.PlainText))
+        fila.addLayout(textos, 1)
+        self.capa_meta.addLayout(fila)
+        botones = QHBoxLayout()
+        botones.setSpacing(10)
+        self.b_fijar_meta = QPushButton("Soltar" if f.fijada else "Fijar esta", objectName="ver_todo", cursor=Qt.PointingHandCursor,
+                                        toolTip="Vuelve a rotar cada mañana" if f.fijada else "Que se quede hasta que la sueltes")
+        self.b_fijar_meta.setIcon(icono("chincheta", Z["acento_tinta"], 12))
+        self.b_fijar_meta.clicked.connect(lambda: self.fijar_meta.emit(m.id, not f.fijada))
+        self.b_otra_meta = QPushButton("Otra meta", objectName="ver_todo", cursor=Qt.PointingHandCursor)
+        self.b_otra_meta.clicked.connect(self.otra_meta.emit)
+        ver = QPushButton("Ver", objectName="ver_todo", cursor=Qt.PointingHandCursor)
+        ver.setAccessibleName(f"Ver la meta {m.titulo}")
+        ver.clicked.connect(lambda: self.ver_meta.emit(m.id))
+        if varias:                                       # con una sola no hay nada que rotar
+            botones.addWidget(self.b_fijar_meta)
+            if not f.fijada:
+                botones.addWidget(self.b_otra_meta)
+        botones.addStretch()
+        botones.addWidget(ver)
+        self.capa_meta.addLayout(botones)
+        self.texto_meta = f"{m.titulo} · {paso}"
 
     def _mostrar_siguiente(self, ahora: datetime):
         t = self._siguiente

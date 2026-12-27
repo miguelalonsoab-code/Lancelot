@@ -24,9 +24,9 @@ import { LIMITE_REAVISO, esUltimoReaviso, momentoTranquilo, momentosRevision, re
   registroReaviso, resumenPendientes, revisionPendiente } from "../publico/comun/insistencia.js";
 import { accionValida, autorizado, firmarAccion } from "./seguridad.js";
 import { avisosPendientes, claveAviso, textoAviso } from "../publico/comun/habitos.js";
-import { LIMITE_IA_DIA, MAX_TEXTO_IA, MODELO_IA, limpiarRespuesta, mensajesIa, respuestaFalsa, textoDe } from "./ia.js";
+import { LIMITE_IA_DIA, MAX_TEXTO_IA, limpiarRespuesta, mensajesIa, preguntarIa, respuestaFalsa } from "./ia.js";
 
-const VERSION_SERVIDOR = "2.2";   // (el archivo principal de un Worker solo puede exportar "default")
+const VERSION_SERVIDOR = "2.3";   // (el archivo principal de un Worker solo puede exportar "default")
 
 export default {
   async fetch(request, env) {
@@ -630,8 +630,7 @@ async function entenderConIa(cuerpo, env, almacen, ahora) {
   let salida;
   try {
     salida = env.IA_FALSA ? respuestaFalsa(env.IA_FALSA, texto)
-      : textoDe(await env.AI.run(env.MODELO_IA || MODELO_IA,
-        { messages: mensajesIa(texto, ahora), max_tokens: 120, temperature: 0.1 }));
+      : await preguntarIa((modelo, pedido) => env.AI.run(modelo, pedido), mensajesIa(texto, ahora), env.MODELO_IA);
   } catch (e) {
     console.error("IA:", e?.message || e);
     return json({ error: "La IA no respondió. Inténtalo en un rato." }, 502);

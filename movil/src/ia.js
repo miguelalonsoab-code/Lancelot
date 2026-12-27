@@ -9,9 +9,10 @@
  * Aquí solo está la parte pura (sin red): armar los mensajes y limpiar la respuesta.
  */
 
-// qwen3-30b-a3b: barato (≈7 Neurons por pedido → más de 1.000 al día gratis) y bueno en español.
-// Se puede cambiar sin tocar el código con la variable MODELO_IA en wrangler.jsonc.
-export const MODELO_IA = "@cf/qwen/qwen3-30b-a3b-fp8";
+// v3.29: Cloudflare retiró qwen3-30b-a3b el 20/11/2026 (responde 410, código 5028). Ahora hay una lista: si uno
+// falla o lo retiran, se prueba el siguiente. ≈10 Neurons por pedido: con el tope de 150 al día sobra de lo gratis.
+// Se puede poner otro primero, sin tocar el código, con la variable MODELO_IA en wrangler.jsonc.
+export const MODELOS_IA = ["@cf/google/gemma-4-26b-a4b-it", "@cf/zai-org/glm-4.7-flash"];
 export const LIMITE_IA_DIA = 150;     // muy por debajo de lo gratis: un tope por si algo se descontrola
 export const MAX_TEXTO_IA = 200;
 export const MAX_FRASE_IA = 200;
@@ -89,7 +90,7 @@ export function mensajesIa(texto, ahora) {
     ["jajaja qué onda", "NADA"],
   ];
   return [
-    { role: "system", content: sistema + "\n/no_think" },
+    { role: "system", content: sistema },
     ...ejemplos.flatMap(([u, a]) => [{ role: "user", content: u }, { role: "assistant", content: a }]),
     { role: "user", content: texto },
   ];
@@ -103,6 +104,27 @@ export function textoDe(resultado) {
   if (typeof choice?.message?.content === "string") return choice.message.content;
   if (typeof choice?.text === "string") return choice.text;
   return "";
+}
+
+/**
+ * Le pregunta a la IA y devuelve su texto. `ejecutar(modelo, pedido)` es env.AI.run (o uno falso en las pruebas).
+ * Prueba los modelos en orden: pasa al siguiente si da error (p. ej. lo retiraron) o si vino vacío.
+ * Sin «pensar en voz alta»: para reescribir una frase solo gastaría Neurons y espacio de la respuesta.
+ */
+export async function preguntarIa(ejecutar, messages, preferido) {
+  const pedido = { messages, max_completion_tokens: 200, temperature: 0.1, chat_template_kwargs: { enable_thinking: false } };
+  let error = null;
+  for (const modelo of new Set([preferido, ...MODELOS_IA].filter(Boolean))) {
+    try {
+      const texto = textoDe(await ejecutar(modelo, pedido));
+      if (texto.trim()) return texto;
+      error = new Error(`${modelo}: respuesta vacía`);
+    } catch (e) {
+      error = e;
+    }
+    console.warn("IA:", modelo, error?.message || error);
+  }
+  throw error;
 }
 
 /**

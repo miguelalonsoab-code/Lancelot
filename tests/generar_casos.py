@@ -97,6 +97,9 @@ FORMATO = "%Y-%m-%d %H:%M"
 
 # Comandos: frases que NO son tareas (o que sí lo son, cuando el resultado es null)
 COMANDOS = [
+    # v3.29: visión board
+    "mis metas", "Muéstrame mi visión", "¿Cuál es mi meta de hoy?", "Nueva meta: Aprobar todo el ciclo 2027-1",
+    "meta de estudio 90 minutos", "nueva metadona", "abre mis metas",
     # v3.28: hábitos
     "nuevo hábito: lavarme los dientes todos los días a las 6", "Hábito: desayunar", "mis hábitos",
     "¿Cómo van mis hábitos?", "borra el hábito de leer", "ya me lavé los dientes", "Ya desayuné",

@@ -71,6 +71,7 @@ from interfaz.avisos import GestorAvisos, NotificadorCara
 from interfaz.burbuja import Burbuja
 from interfaz.cara import Cara, pixmap_cara
 from interfaz.estudio import ModoEstudio
+from interfaz.gestor_vision import GestorVision
 from interfaz.hoy import resumen_del_dia
 from interfaz.panel import Panel
 from interfaz.sincronizador import Resultado, Sincronizador, leer_configuracion
@@ -147,6 +148,7 @@ class Asistente(QObject):
         self.cara.silencio = self.silencio
         self.burbuja = Burbuja()
         self.panel = Panel()
+        self.vision = GestorVision(self)                      # v3.29: visión board
         self.bandeja = QSystemTrayIcon(QIcon(pixmap_cara(64)))
         self.bandeja.setToolTip(NOMBRE_ASISTENTE)
 
@@ -819,9 +821,10 @@ class Asistente(QObject):
         if self.almacen.repasar_sugeridas(ahora.date())[1]:   # que el saludo no cuente como vencidas las de ayer
             self._cambio_local()
         plan = self.plan_del_dia(ahora.date(), ahora) if bloques else None
+        meta = self.vision.meta_del_dia(ahora.date())            # v3.29: una sola meta, con su plan
         s = armar_saludo(ahora, self.almacen.pendientes(), self.almacen.racha(ahora.date()), NOMBRE_USUARIO,
                          libres=self.horas_libres(ahora.date(), ahora) if bloques else None,
-                         sugerencia=plan.sugerencias[0] if plan else None)
+                         sugerencia=plan.sugerencias[0] if plan else None, meta=meta)
         self.almacen.guardar_ajuste("ultimo_saludo", ahora.date().isoformat())
         if not forzado:                          # v3.26: el saludo es el repaso de la mañana (el celular no lo repite)
             self._marcar_revision(ahora.date(), "manana")
@@ -832,7 +835,8 @@ class Asistente(QObject):
             if actual is not None:
                 self.almacen.guardar_ajuste("ultima_sugerencia", f"{actual:%Y-%m-%d %H:%M}")
         self._avisos_en_pausa_hasta = ahora + timedelta(seconds=SEGUNDOS_SALUDO)
-        self.avisos.mostrar_mensaje(s.titulo, s.texto, [], COLORES["feliz"], SEGUNDOS_SALUDO, False)
+        self.avisos.mostrar_mensaje(s.titulo, s.texto, self.vision.botones() if meta else [], COLORES["feliz"],
+                                    SEGUNDOS_SALUDO, False)
         if SALUDO_HABLADO:
             self.voz.decir(s.hablado)
         self.cara.celebrar()
@@ -1219,6 +1223,7 @@ class Asistente(QObject):
         self.panel.mostrar_inicio(self.saludo_de(ahora), self.subtitulo_de(ahora), self.almacen.pendientes(), ahora,
                                   int(minutos), self.perfil.meta_estudio, texto, dia, self.almacen.ids_sugeridas())
         self.panel.mostrar_habitos(self.almacen.habitos(), self.filas_habitos(hoy))      # v3.28
+        self.vision.mostrar(ahora)                                                       # v3.29
 
     def _mostrar_horario(self):
         ahora = datetime.now()
@@ -1885,6 +1890,12 @@ class Asistente(QObject):
             self.decir_horario(por_voz)
         elif accion == "sugerir":
             self.sugerir(c.texto, por_voz)
+        elif accion == "vision":                       # v3.29
+            self.vision.abrir(por_voz)
+        elif accion == "meta_dia":
+            self.vision.decir_del_dia(por_voz)
+        elif accion == "meta_nueva":
+            self.vision.nueva_por_texto(c.texto or "", por_voz)
         elif accion == "habitos":                      # v3.28
             self.decir_habitos(por_voz)
         elif accion == "habito_nuevo":
