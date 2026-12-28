@@ -332,6 +332,13 @@ export function delDia(dia, bloques, excepciones = []) {
   return bloques.filter((b) => b.dias.includes(diaSemana(dia)) && !excepciones.some((e) => libera(e, dia, b)));
 }
 
+/** v3.29.1: ¿ese día está anotado como libre? (igual que es_dia_libre() de Python) */
+export function esDiaLibre(dia, bloques, excepciones) {
+  const iso = isoDia(dia);
+  if (excepciones.some((e) => e.desde <= iso && iso <= e.hasta && !e.filtro)) return true;
+  return bloques.some((b) => b.dias.includes(diaSemana(dia))) && !delDia(dia, bloques, excepciones).length;
+}
+
 /** Lo ocupado de ese día, ordenado: bloques (con traslado) y extras [(inicio, fin, título)]. */
 export function ocupado(dia, bloques, excepciones = [], extras = []) {
   const salida = delDia(dia, bloques, excepciones).map((b) => [

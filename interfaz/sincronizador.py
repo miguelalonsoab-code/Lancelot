@@ -55,6 +55,7 @@ def leer_configuracion(ruta: Path) -> tuple[str, str] | None:
 
 class Sincronizador(QObject):
     terminado = Signal(object)            # Resultado
+    planes_listos = Signal(str, object)   # v3.29.3: (inicio pedido, [planes] o None si no hubo respuesta)
     ia_respondio = Signal(str, object)    # v3.28.2: (texto, {"frase": … | None} o {"error": …})
 
     def __init__(self, url: str, clave: str, version: str):
@@ -117,15 +118,27 @@ class Sincronizador(QObject):
             respuesta = {"error": "Sin conexión con el servidor."}
         self.ia_respondio.emit(texto, respuesta)
 
+    def pedir_planes(self, cuerpo: dict):
+        """v3.29.3: planes para una cita (en segundo plano; responde por planes_listos)."""
+        threading.Thread(target=self._pedir_planes, args=(cuerpo,), daemon=True, name="citas").start()
+
+    def _pedir_planes(self, cuerpo: dict):
+        try:
+            planes = self.pedir(cuerpo, "/api/citas", 60).get("planes")
+        except Exception as e:                            # sin internet, sin IA, o el servidor todavía es el anterior
+            log.info("citas: %s", e)
+            planes = None
+        self.planes_listos.emit(cuerpo["desde"], planes or None)
+
     def pedir_ia(self, texto: str) -> dict:
         """Separado para poder reemplazarlo en las pruebas."""
         return self.pedir({"texto": texto}, ruta="/api/ia")
 
-    def pedir(self, cuerpo: dict, ruta: str = "/api/sync") -> dict:
+    def pedir(self, cuerpo: dict, ruta: str = "/api/sync", espera: int = 20) -> dict:
         """Separado para poder reemplazarlo en las pruebas."""
         pedido = urllib.request.Request(
             self.url + ruta, data=json.dumps(cuerpo).encode("utf-8"), method="POST",
             headers={"Authorization": f"Bearer {self.clave}", "Content-Type": "application/json",
                      "User-Agent": f"Lancelot/{self.version}"})
-        with urllib.request.urlopen(pedido, timeout=20) as r:
+        with urllib.request.urlopen(pedido, timeout=espera) as r:
             return json.load(r)

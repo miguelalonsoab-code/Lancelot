@@ -22,6 +22,8 @@ from nucleo.comandos import interpretar_comando   # noqa: E402
 from nucleo.frases import REFLEXIONES             # noqa: E402
 from nucleo.interprete import describir_avisos, describir_faltan, interpretar   # noqa: E402
 from nucleo.planificador import aviso_previo_pendiente, siguiente_ocurrencia       # noqa: E402
+from tests.casos_citas import calcular_citas
+from tests.casos_importantes import calcular_importantes                           # noqa: E402
 from tests.casos_horario import calcular_horario                                   # noqa: E402
 from nucleo.silabas import con_guiones, silabas                                   # noqa: E402
 
@@ -46,7 +48,8 @@ FRASES = [
     "esta noche a las 8 llamar a mamá", "recuérdame que mañana por la tarde debo ir al banco",
     "a las 8 de la mañana correr", "al mediodía almorzar", "a la 1 y media cita", "comprar 2 panes",
     "revisar 31/02", "de lunes a viernes a las 7 tomar agua", "en 2 horas revisar el horno",
-    "pasado mañana a las 5 llamar a Dagi", "el lunes entregar trabajo", "hoy 8am desayunar",
+    "pasado mañana a las 5 llamar a Luci", "sorpresa: comprar flores mañana a las 6", "Es una sorpresa: cena el viernes 8pm",
+    "🔒 Cita: Museo y café el sábado a las 16:00", "privado: ", "comprar sorpresa para mamá mañana", "el lunes entregar trabajo", "hoy 8am desayunar",
     "18 hrs salir del trabajo", "a medianoche apagar la compu", "cada mes pagar el internet",
     "el 3 de enero de 2027 renovar DNI", "en 3 días devolver libro", "Recuérdame a las 7 y 40 sacar al perro",
     "cada domingo lavar ropa", "mañana a las 12 almuerzo con Juan", "a las 9:15 pm ver serie",
@@ -97,12 +100,23 @@ FORMATO = "%Y-%m-%d %H:%M"
 
 # Comandos: frases que NO son tareas (o que sí lo son, cuando el resultado es null)
 COMANDOS = [
+    # v3.29.3: citas y sorpresas
+    "planea una cita", "Planea una cita con mi enamorada", "mis citas", "ideas para una cita", "¿A dónde salimos?", "organiza una sorpresa",
+    "cita con el dentista mañana a las 4", "organizar cita con el dentista", "planear una cita el sábado", "cita", "ver citas",
+    # v3.29.2: fechas importantes
+    "mis fechas importantes", "próximos cumpleaños", "¿Qué cumpleaños se acercan?", "¿Cuándo es el cumpleaños de mi mamá?",
+    "cuánto falta para nuestro aniversario", "Ideas de regalo para Lucía", "¿Qué le regalo a mamá?",
+    "Idea de regalo para Lucía: Cámara instantánea", "regalo para mi mamá: una cartera", "idea para papá : Reloj",
+    "idea de regalo para Sofía audífonos", "regalo para mamá mañana 8:30", "cumpleaños de mamá el 5 de marzo", "comprar regalo para mamá mañana",
     # v3.29: visión board
     "mis metas", "Muéstrame mi visión", "¿Cuál es mi meta de hoy?", "Nueva meta: Aprobar todo el ciclo 2027-1",
     "meta de estudio 90 minutos", "nueva metadona", "abre mis metas",
     # v3.28: hábitos
     "nuevo hábito: lavarme los dientes todos los días a las 6", "Hábito: desayunar", "mis hábitos",
     "¿Cómo van mis hábitos?", "borra el hábito de leer", "ya me lavé los dientes", "Ya desayuné",
+    # v3.29.1
+    "cambia el hábito de leer a las 9 de la noche", "edita mi hábito desayunar", "ayer me lavé los dientes", "Ayer sí desayuné",
+    "ya me lavé los dientes ayer", "marca el hábito de leer ayer", "marca el hábito de leer",
     "marca el hábito dormir temprano", "ya terminé", "ya fui al gimnasio", "ya me voy a dormir",
     "modo estudio", "modo estudio 50", "a estudiar", "pausa", "seguir", "terminar", "modo silencio",
     "quita el silencio", "resumen", "resumen semanal", "¿Cómo voy esta semana?", "Buenos días", "hola",
@@ -164,6 +178,7 @@ def calcular() -> dict:
             "casos": casos, "comandos": comandos, "avisos_previos": avisos, "faltan": faltan,
             "textos_avisos": {str(k): v for k, v in textos_avisos.items()}, "repeticiones": repeticiones,
             "vocabulario": VOCABULARIO, "reflexiones": REFLEXIONES, "horario": calcular_horario(),
+            "importantes": calcular_importantes(), "citas": calcular_citas(),
             "silabas": {"palabras": [{"palabra": w, "silabas": silabas(w)} for w in PALABRAS],
                         "guiones": [{"texto": t, "resultado": con_guiones(t, "-")} for t in TEXTOS_GUIONES]},
             "con_vocabulario": [{"texto": t, "tipo": interpretar(t, AHORAS[0], VOCABULARIO).tipo,

@@ -13,13 +13,17 @@ export const ACCIONES_CELULAR = new Set(["agenda", "vencidas", "vencidas_manana"
   // v3.20
   "actividad", "actividades", "borrar_actividad",
   // v3.28
-  "habitos", "habito_nuevo", "habito_borrar", "habito_hecho",
+  "habitos", "habito_nuevo", "habito_borrar", "habito_hecho", "habito_editar", "habito_ayer",
   // v3.21: horario fijo y perfil
   "horario_agregar", "horario_borrar", "despertar", "dormir", "meta_estudio", "perfil",
   // v3.24
   "categoria",
   // v3.25
-  "traslado", "traslado_vuelta"]);
+  "traslado", "traslado_vuelta",
+  // v3.29.2
+  "fechas", "fecha_de", "ideas_de", "idea_regalo",
+  // v3.29.3
+  "citas"]);
 
 const PREFIJO = "(?:ponte en |pon(?:er)? |activa(?:r)? (?:el )?|entra(?:r)? (?:en|al) |modo )?";
 const CATEGORIA = "(clases?|curso|trabajo|chamba|otro|otra cosa)";
@@ -34,6 +38,19 @@ const REGLAS = [
   ["^(?:(?:cual es )?(?:mi|la) meta (?:de hoy|del dia)|meta (?:de hoy|del dia))$", "meta_dia", null],
   [String.raw`^(?:nueva meta|meta nueva|agrega(?:r)? (?:la |una )?meta|anota (?:la |una )?meta)\s*:?\s+(.+)$`,
     "meta_nueva", "original"],
+  // v3.29.3: citas y sorpresas. «cita con el dentista mañana» sigue siendo una tarea
+  ["^(?:(?:planea|planeame|planear|planifica|planificar|organiza|organizame|organizar|arma|armame|propon|proponme|sugiere|sugiereme|" +
+    "ideas (?:para|de)) (?:una |la |mi )?citas?(?: (?:sorpresa|romantica))?(?: con (?:mi )?[a-z]+)?|" +
+    "(?:(?:abre |abrir |ver |muestrame )?mis |abre |ver )citas|a donde (?:salimos|vamos)|" +
+    "(?:planea|planear|organiza|organizar) una (?:salida|sorpresa))$", "citas", null],
+  // v3.29.2: fechas importantes
+  ["^(?:(?:abre |abrir |ver |muestrame )?(?:mis )?fechas importantes|(?:cuales son )?(?:mis |los |las )?(?:proximos |proximas )" +
+    "(?:cumpleanos|fechas|fechas importantes)|cumpleanos|que (?:fechas|cumpleanos) (?:se acercan|vienen|hay))$", "fechas", null],
+  ["^(?:cuando (?:es|cae|cumple)|cuanto falta para|que dia es) (?:el |mi |nuestro )?((?:cumpleanos|cumple|aniversario)(?: .+)?)$",
+    "fecha_de", "texto"],
+  ["^(?:(?:mis )?ideas (?:de regalo )?(?:para|de)|que le (?:regalo|puedo regalar) a) (.+)$", "ideas_de", "original"],
+  [String.raw`^(?:(?:nueva )?idea(?: de regalo)?|regalo) (?:para|de) ([^:]{2,40}?)\s*:\s+(.+)$`, "idea_regalo", "dos_originales"],
+  [String.raw`^(?:nueva )?idea de regalo para (?:mi )?(\S+) (.+)$`, "idea_regalo", "dos_originales"],
   ["^" + PREFIJO + String.raw`(?:modo )?(?:estudio|estudiar|enfoque|concentracion|pomodoro)(?: (?:de |por )?(\d{1,3})(?: ?(?:min|mins|minutos))?)?$`, "estudio", "minutos"],
   ["^(?:a estudiar|vamos a estudiar|hora de estudiar)$", "estudio", null],
   ["^(?:pausa|pausar|pausalo|para un rato|espera)$", "pausa", null],
@@ -99,7 +116,12 @@ const REGLAS = [
   [String.raw`^(?:nuevo habito|habito nuevo|agrega(?:r)? (?:el |un )?habito|anota (?:el |un )?habito|habito)\s*:?\s+(.+)$`,
     "habito_nuevo", "original"],
   ["^(?:borra|borrar|elimina|quita) (?:el )?habito (?:de )?(.+)$", "habito_borrar", "texto"],
+  ["^(?:marca(?:r)?|cumpli|hecho) (?:el )?habito (?:de )?(.+?) (?:de )?ayer$", "habito_ayer", "texto"],      // v3.29.1
   ["^(?:marca(?:r)?|cumpli|hecho) (?:el )?habito (?:de )?(.+?)(?: como hecho)?$", "habito_hecho", "texto"],
+  // v3.29.1: editar y marcar ayer (antes que «ya …», que marca hoy)
+  ["^(?:cambia(?:r)?|edita(?:r)?|mueve|pasa) (?:el |mi )?habito (?:de )?(.+)$", "habito_editar", "original"],
+  ["^ayer (?:si |ya )?(.{3,})$", "habito_ayer", "texto"],
+  ["^ya (.{3,}) ayer$", "habito_ayer", "texto"],
   ["^ya (?!termine$)(.{3,})$", "habito_hecho", "texto"],
   ["^(?:guarda|guardar|guardame|anota|agrega|aprende|aprendete|recuerda) (?:esta|la|una|mi|esta otra|otra) frase:? (.+)$",
     "guardar_frase", "original"],
@@ -142,6 +164,9 @@ export function interpretarComando(texto) {
       c.texto = limpiar(original.slice(inicio));
     } else if (captura === "categoria") {
       c.texto = m[1].replace(/^[ ,.:]+|[ ,.:]+$/g, ""); c.destino = SINONIMOS_CATEGORIA[m[2]];
+    } else if (captura === "dos_originales") {
+      const { indices } = new RegExp(patron.source, "d").exec(t);      // dónde cae cada grupo, para copiarlo con sus tildes
+      [c.texto, c.destino] = [1, 2].map((g) => limpiar(original.slice(...indices[g])));
     } else if (captura === "dos_textos") {
       c.texto = m[1].replace(/^[ ,.]+|[ ,.]+$/g, ""); c.destino = limpiar(m[2]);
     }

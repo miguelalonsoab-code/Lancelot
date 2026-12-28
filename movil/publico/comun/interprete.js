@@ -40,14 +40,16 @@ const VERBO = /^(?:ir|[a-z]+(?:ar|er|ir)(?:me|te|le|les|lo|la|los|las|se)?)$/;
 const NO_VERBOS = new Set(["primer", "tercer", "mujer", "ayer", "taller", "lugar", "hogar", "bar", "alquiler",
   "familiar", "militar", "collar", "altar", "mar", "super", "seminar"]);
 export const AVISOS_PREVIOS_POR_DEFECTO = "7,1";
+export const AVISOS_FECHA_IMPORTANTE = "30,7,1";     // v3.29.2: cumpleaños y aniversarios de cada año
 
 /**
  * Con cuántos días de anticipación avisar ("7,1"), o null = solo a su hora.
  * Lo pedido manda; si no, un evento usa el valor por defecto (un evento semanal solo 1 día antes; uno diario, nunca).
  */
-export function avisosPrevios(tipo, repeticion, pedida) {
+export function avisosPrevios(tipo, repeticion, pedida, titulo = "") {
   if (pedida) return pedida;
   if (tipo !== "evento" || repeticion === "diaria" || repeticion === "laborables") return null;
+  if (repeticion === "anual" && /\b(?:cumpleanos|cumple|aniversario)\b/.test(normalizar(titulo || ""))) return AVISOS_FECHA_IMPORTANTE;
   return repeticion === "semanal" ? "1" : AVISOS_PREVIOS_POR_DEFECTO;
 }
 
@@ -77,6 +79,10 @@ const PATRON_RANGO_HORAS = new RegExp(String.raw`\b(?:de|desde) (?:las? )?` + _H
 const PATRON_RANGO_GUION = /\b(\d{1,2}):(\d{2}) ?- ?(\d{1,2}):(\d{2})\b/g;
 const PATRON_DURACION = /\b(?:durante|por) (\d{1,3}|una?|dos|tres|cuatro|cinco|media) ?(horas?|hrs?|h|minutos?|mins?)( y media)?\b/g;
 const PATRON_MARCA_EVENTO = /^\s*(?:(?:anota|agrega|apunta|crea|nuevo|un) )?evento(?:\s*:\s*|\s*,\s*|\s+(?!de\b|del\b))/g;
+// v3.29.3: «sorpresa: comprar flores mañana». El título se guarda con el candado y en pantalla sale «Pendiente privado»
+export const MARCA_PRIVADA = "🔒 ";
+export const TITULO_PRIVADO = "Pendiente privado";
+const PATRON_MARCA_PRIVADA = /^\s*(?:🔒|(?:es )?(?:una? )?(?:sorpresa|privado|secreto)\s*[:,])\s*/g;
 const PATRON_MARCA_TAREA = /^\s*(?:nueva )?tarea\s*:\s*/g;
 const PATRON_ANTICIPACION = new RegExp(
   String.raw`(?:\b(?:y )?(?:avisame|avisarme|recuerdame|recordarme|recuerdamelo|avisamelo) )?(?:\bcon )?` +
@@ -126,6 +132,9 @@ export function interpretar(texto, ahora, horaPorDefecto = HORA_POR_DEFECTO, voc
   let repeticion = null, diaSem = null, dia = null, relativo = null, momento = null, hora = null;
   let tipo = null, anticipacion = null, duracion = null;
   let m;
+
+  const privada = buscar(PATRON_MARCA_PRIVADA);
+  if (privada) usar(privada);
 
   // 0) ¿Evento o tarea dicho explícito? ¿Con cuánta anticipación avisar?
   if ((m = buscar(PATRON_MARCA_EVENTO))) { usar(m); tipo = "evento"; }
@@ -206,8 +215,13 @@ export function interpretar(texto, ahora, horaPorDefecto = HORA_POR_DEFECTO, voc
   // 6) ¿Tarea o evento?
   tipo = tipo || (esEvento(titulo, vocabulario) ? "evento" : "tarea");
   if (tipo === "evento" && repeticion === null && PALABRA_ANUAL.test(normalizar(titulo))) repeticion = "anual";
-  return { titulo, fecha, repeticion, tipo, anticipacion, avisos: avisosPrevios(tipo, repeticion, anticipacion), duracion };
+  return { titulo: privada && titulo ? MARCA_PRIVADA + titulo : titulo, fecha, repeticion, tipo, anticipacion,
+    avisos: avisosPrevios(tipo, repeticion, anticipacion, titulo), duracion };
 }
+
+export const esPrivado = (titulo) => String(titulo ?? "").startsWith(MARCA_PRIVADA.trim());
+/** Lo que se puede enseñar en avisos y listas: una sorpresa no dice qué es. */
+export const tituloVisible = (titulo) => (esPrivado(titulo) ? TITULO_PRIVADO : titulo);
 
 // ----------------------------------------------------------------- ayudantes
 function indiceDia(nombre) {

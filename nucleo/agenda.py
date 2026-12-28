@@ -74,7 +74,7 @@ def agenda_del_dia(dia: date, bloques: list[Bloque], excepciones: list[Excepcion
         items.append(Item("bloque", datetime.combine(dia, b.inicio), b.titulo, datetime.combine(dia, b.fin), detalle,
                           liberado=libre, categoria=b.categoria))
     for t, f in tareas_del_dia(tareas, dia):
-        items.append(Item("evento" if t.es_evento else "tarea", f, t.titulo,
+        items.append(Item("evento" if t.es_evento else "tarea", f, t.visible,
                           f + timedelta(minutes=t.duracion) if t.duracion else None, tarea=t,
                           sugerida=t.id in sugeridas))
     for a, b, titulo in pausas:

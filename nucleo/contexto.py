@@ -67,15 +67,31 @@ def actividad_de_dict(d: dict) -> Actividad:
 
 def habito_a_dict(h: Habito) -> dict:
     """v3.28: {"id": 1, "nombre": "Desayunar", "dias": [0..6], "hora": "06:15" | None, "creado": "2026-12-18"}"""
-    return {"id": h.id, "nombre": h.nombre, "dias": list(h.dias), "hora": f"{h.hora:%H:%M}" if h.hora else None,
-            "creado": h.creado.isoformat()}
+    d = {"id": h.id, "nombre": h.nombre, "dias": list(h.dias), "hora": f"{h.hora:%H:%M}" if h.hora else None,
+         "creado": h.creado.isoformat()}
+    if h.antes:                                         # v3.29.1: solo si los tiene (el contexto no crece de más)
+        d["antes"] = [[hasta.isoformat(), list(dias)] for hasta, dias in h.antes]
+    if h.en_libres:
+        d["en_libres"] = True
+    return d
+
+
+def cambios_de_habito(d: dict) -> dict:
+    """v3.29.1: los cambios que manda el celular, con los tipos de editado()."""
+    cambios = {k: d[k] for k in ("nombre", "en_libres") if k in d}
+    if "dias" in d:
+        cambios["dias"] = tuple(d["dias"])
+    if "hora" in d:
+        cambios["hora"] = time.fromisoformat(d["hora"]) if d["hora"] else None
+    return cambios
 
 
 def habito_de_dict(d: dict) -> Habito:
     hora = d.get("hora")
     return Habito(d["nombre"], tuple(d.get("dias") or range(7)),
                   time.fromisoformat(hora) if hora else None,
-                  date.fromisoformat(d["creado"]) if d.get("creado") else date.today(), d.get("id"))
+                  date.fromisoformat(d["creado"]) if d.get("creado") else date.today(), d.get("id"),
+                  tuple((date.fromisoformat(h), tuple(ds)) for h, ds in d.get("antes") or ()), bool(d.get("en_libres")))
 
 
 def armar(perfil, minutos_para_arrancar: int, horario: list[Bloque], excepciones: list[Excepcion],
@@ -83,7 +99,8 @@ def armar(perfil, minutos_para_arrancar: int, horario: list[Bloque], excepciones
           sugeridas: list[str], hueco_avisado: str | None = None, avisar_huecos: bool = True,
           avisar_despertar: bool = True, nombre: str = "", insistir: bool = True,
           avisar_revision: bool = True, revision_avisada: dict | None = None, habitos: list[Habito] = (),
-          marcas: dict[int, list[date]] | None = None, habitos_avisados: list[str] = ()) -> dict:
+          marcas: dict[int, list[date]] | None = None, habitos_avisados: list[str] = (),
+          personas: list[dict] = (), citas: dict | None = None) -> dict:
     """
     hueco_avisado: inicio ('AAAA-MM-DD HH:MM') del último hueco libre que la laptop ya te ofreció en la burbuja:
     el servidor no repite ese aviso en el celular. avisar_huecos: SUGERENCIAS_EN_CELULAR de config.py.
@@ -113,6 +130,8 @@ def armar(perfil, minutos_para_arrancar: int, horario: list[Bloque], excepciones
         "habitos": [habito_a_dict(h) for h in habitos],
         "marcas": {str(i): sorted(d.isoformat() for d in dias) for i, dias in sorted((marcas or {}).items()) if dias},
         "habitos_avisados": sorted(habitos_avisados),
+        "personas": list(personas),                       # v3.29.2: años e ideas de regalo (nucleo/importantes.py)
+        "citas": citas,                                   # v3.29.3: gustos, presupuesto y citas (nucleo/citas.py)
     }
 
 

@@ -34,6 +34,8 @@ const api = async (ruta, { metodo = "GET", cuerpo, clave = CLAVE } = {}) => {
 const IA_FALSA = {
   "recuérdame pagar el cable a fin de mes": "<think>\n</think>\n«pagar el cable el 31 de diciembre a las 9».",
   "jajaja": "NADA",
+  "sorpresa: comprar flores a fin de mes": "comprar flores el 31 de diciembre a las 9",
+  "cita 2099-01-02 16:00": "PLAN: Museo\nPASOS: 16:00 ver un museo\nCOSTO: 90\nANTES: comprar entradas\nPLAN: Caro\nPASOS: 16:00 cena\nCOSTO: 900\nANTES: nada",
 };
 
 before(async () => {
@@ -85,7 +87,7 @@ const ahora = () => ahoraEn("America/Lima");
 test("sin clave no se puede leer nada", async () => {
   assert.equal((await api("/api/tareas", { clave: "otra" })).estado, 401);
   const estado = await api("/api/estado", { clave: "" });
-  assert.deepEqual(estado.datos, { ok: true, version: "2.3", configurado: true });
+  assert.deepEqual(estado.datos, { ok: true, version: "2.6", configurado: true });
 });
 
 test("agregar con texto libre, preguntar lo que falta y listar", async () => {
@@ -378,9 +380,9 @@ test("v3.14: duración por texto libre, POST, PATCH y sincronización (sin la cl
   assert.equal(rara.datos.tarea.duracion, null, "fuera de rango: se ignora");
 
   // PATCH sin 'duracion' la conserva; con null la quita
-  await api(`/api/tareas/${cine.id}`, { metodo: "PATCH", cuerpo: { titulo: "Cine con Dagi", fecha: cine.fecha } });
+  await api(`/api/tareas/${cine.id}`, { metodo: "PATCH", cuerpo: { titulo: "Cine con Luci", fecha: cine.fecha } });
   let visto = (await api("/api/tareas")).datos.tareas.find((t) => t.id === cine.id);
-  assert.deepEqual([visto.titulo, visto.duracion], ["Cine con Dagi", 150]);
+  assert.deepEqual([visto.titulo, visto.duracion], ["Cine con Luci", 150]);
 
   // La laptop vieja (sin 'duracion') edita: se conserva. La nueva la cambia.
   const r = await sync({ desde: 0, cambios: [] });
@@ -394,7 +396,7 @@ test("v3.14: duración por texto libre, POST, PATCH y sincronización (sin la cl
   visto = (await api("/api/tareas")).datos.tareas.find((t) => t.id === examen.id);
   assert.equal(visto.duracion, 90);
 
-  await api(`/api/tareas/${cine.id}`, { metodo: "PATCH", cuerpo: { titulo: "Cine con Dagi", fecha: cine.fecha, duracion: null } });
+  await api(`/api/tareas/${cine.id}`, { metodo: "PATCH", cuerpo: { titulo: "Cine con Luci", fecha: cine.fecha, duracion: null } });
   visto = (await api("/api/tareas")).datos.tareas.find((t) => t.id === cine.id);
   assert.equal(visto.duracion, null);
 });
@@ -711,6 +713,63 @@ test("v3.28: hábitos — acciones validadas, aviso a su hora una vez (no si la 
   assert.deepEqual(acciones.at(-1).datos, { id: 7, dia: hoy, hecho: true });
 });
 
+test("v3.29.1: editar hábitos, nombrarlos sin id, días libres e interruptor de avisos", async (t) => {
+  const sync = (cuerpo) => api("/api/sync", { metodo: "POST", cuerpo });
+  const now = ahora(), hoy = aTexto(now).slice(0, 10);
+  const minuto = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (minuto < 10 || minuto > 23 * 60 + 50) return t.skip("cerca de medianoche el día cambia en medio de la prueba");
+  const hm = (f) => aTexto(f).slice(11);
+  const enviar = (cuerpo) => api("/api/acciones", { metodo: "POST", cuerpo });
+  const bien = await enviar({ tipo: "editar_habito", datos: { habito: "Leer", cambios: { dias: [4, 0, 0], hora: null, otro: 1 }, dia: hoy } });
+  assert.deepEqual(bien.datos.accion.datos, { habito: "Leer", cambios: { dias: [0, 4], hora: null }, dia: hoy });
+  assert.equal((await enviar({ tipo: "marca_habito", datos: { habito: "Leer", dia: hoy } })).estado, 201);
+  for (const datos of [{ id: 1, cambios: {}, dia: hoy }, { id: 1, cambios: { dias: [] }, dia: hoy }, { id: 1, cambios: { hora: "25:00" }, dia: hoy },
+    { id: 1, cambios: { nombre: "  " }, dia: hoy }, { id: 1, cambios: { en_libres: "si" }, dia: hoy }, { id: 1, cambios: { hora: null } },
+    { cambios: { hora: null }, dia: hoy }]) {
+    assert.equal((await enviar({ tipo: "editar_habito", datos })).estado, 400, JSON.stringify(datos));
+  }
+  const { acciones } = (await api("/api/contexto")).datos;
+  const contexto = (extra) => ({ version: 1, perfil: { despertar: "00:00", dormir: "23:59", meta_estudio: 0, minutos_para_arrancar: 0,
+    descanso_trabajo: 0, avisar_huecos: false, avisar_despertar: false, insistir: false, avisar_revision: false },
+    horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [], marcas: {},
+    habitos: [{ id: 91, nombre: "Tomar agua", dias: [0, 1, 2, 3, 4, 5, 6], hora: hm(sumarMinutos(now, -6)), creado: "2026-01-01", ...extra }] });
+  const feriado = { excepciones: [{ desde: hoy, hasta: hoy, filtro: "", titulo: "Feriado" }] };
+  const suenan = async () => { recibidas = []; await reloj(); return recibidas.filter((n) => n.datos.tipo === "habito").length; };
+  await suscribir();
+  await sync({ desde: 0, cambios: [], contexto: { ...contexto(), ...feriado }, acciones_ok: acciones.map((a) => a.id) });
+  assert.equal(await suenan(), 0, "en un día libre no suena");
+  assert.equal((await api("/api/contexto")).datos.avisar_habitos, true);
+  assert.equal((await api("/api/habitos/avisos", { metodo: "POST", cuerpo: { activo: "no" } })).estado, 400);
+  assert.deepEqual((await api("/api/habitos/avisos", { metodo: "POST", cuerpo: { activo: false } })).datos, { activo: false });
+  await sync({ desde: 0, cambios: [], contexto: { ...contexto({ en_libres: true }), ...feriado } });
+  assert.equal(await suenan(), 0, "apagados en el celular");
+  assert.equal((await api("/api/contexto")).datos.avisar_habitos, false);
+  await api("/api/habitos/avisos", { metodo: "POST", cuerpo: { activo: true } });
+  assert.equal(await suenan(), 1, "este hábito sí avisa en días libres");
+});
+
+test("v3.29.2: personas — acciones validadas, y el aviso de un cumpleaños dice cuántas ideas (no cuáles)", async () => {
+  const sync = (cuerpo) => api("/api/sync", { metodo: "POST", cuerpo });
+  const enviar = (datos) => api("/api/acciones", { metodo: "POST", cuerpo: { tipo: "persona", datos } });
+  for (const mala of [{ nombre: "", op: "idea", texto: "x" }, { nombre: "Ana", op: "borrar", texto: "x" }, { nombre: "Ana", op: "idea" },
+    { nombre: "Ana", op: "anio", clase: "otra", anio: 1990 }, { nombre: "Ana", op: "anio", clase: "cumple", anio: "1990" }, { nombre: "Ana", op: "dada", texto: "x", anio: 12 }]) {
+    assert.equal((await enviar(mala)).estado, 400, JSON.stringify(mala));
+  }
+  assert.deepEqual((await enviar({ nombre: " Ana ", op: "idea", texto: " Bufanda ", otro: 1 })).datos.accion.datos, { nombre: "Ana", op: "idea", texto: "Bufanda" });
+  const now = ahora(), en7 = sumarMinutos(now, 7 * 1440), anio = en7.getUTCFullYear() - 26;
+  await sync({ desde: 0, cambios: [{ id: "cumple-" + Date.now(), titulo: "Cumpleaños de Ana", fecha: aTexto(en7), repeticion: "anual", estado: "pendiente",
+    creada: aTexto(sumarMinutos(now, -90000)), completada: null, actualizada: Date.now() - 40 * 86400000, borrada: false, tipo: "evento", anticipacion: "30,7,1" }],
+    contexto: { version: 1, perfil: { despertar: "00:00", dormir: "23:59" }, horario: [], excepciones: [], actividades: [], sugeridas: [],
+      personas: [{ nombre: "Ana", ideas: [{ texto: "Taza secreta", dada: null }], anios: { cumple: anio } }] } });
+  await suscribir();
+  recibidas = [];
+  await reloj();
+  const [n] = recibidas.filter((x) => x.datos.titulo === "📅 Cumpleaños de Ana");
+  assert.ok(n, "llegó el aviso");
+  assert.match(n.datos.cuerpo, /\nCumple 26\. Tienes 2 ideas de regalo anotadas\.$/, "suma la idea del contexto y la que espera a la laptop");
+  assert.doesNotMatch(JSON.stringify(n.datos), /secreta|Bufanda/);
+});
+
 test("v3.28.2: /api/ia reescribe la frase, limpia la respuesta y valida el texto", async () => {
   const pedir = (cuerpo) => api("/api/ia", { metodo: "POST", cuerpo });
   const r = await pedir({ texto: "  recuérdame pagar el cable   a fin de mes " });
@@ -724,4 +783,42 @@ test("v3.28.2: /api/ia reescribe la frase, limpia la respuesta y valida el texto
   }
   const sinClave = await fetch(BASE + "/api/ia", { method: "POST", body: JSON.stringify({ texto: "hola" }) });
   assert.equal(sinClave.status, 401);
+});
+
+test("v3.29.3: /api/citas propone planes dentro del presupuesto y valida el rato", async () => {
+  const pedir = (cuerpo) => api("/api/citas", { metodo: "POST", cuerpo });
+  const rato = { desde: "2099-01-02 16:00", hasta: "2099-01-02 22:00" };
+  const r = await pedir({ ...rato, prefs: { maximo: 200 }, ya: ["Cine"], motivo: "aniversario" });
+  assert.equal(r.estado, 200);
+  assert.deepEqual(r.datos.planes, [{ titulo: "Museo", pasos: ["16:00 Ver un museo"], costo: 90, antes: ["Comprar entradas"] }]);
+  assert.equal((await pedir({ ...rato, desde: "2099-01-02 17:00" })).estado, 502, "la IA no propuso nada útil: la app pone los de base");
+  for (const malo of [{}, { desde: "2099-01-02 16:00" }, { desde: "2020-01-02 16:00", hasta: "2020-01-02 20:00" }]) assert.equal((await pedir(malo)).estado, 400);
+  assert.equal((await fetch(BASE + "/api/citas", { method: "POST", body: JSON.stringify(rato) })).status, 401);
+});
+
+test("v3.29.3: una sorpresa llega al celular como «Pendiente privado», y la IA no le quita la marca", async () => {
+  assert.equal((await api("/api/ia", { metodo: "POST", cuerpo: { texto: "sorpresa: comprar flores a fin de mes" } })).datos.frase,
+    "sorpresa: comprar flores el 31 de diciembre a las 9");
+  const now = ahora(), base = { repeticion: null, estado: "pendiente", creada: aTexto(sumarMinutos(now, -90000)), completada: null, actualizada: Date.now(), borrada: false };
+  await suscribir();
+  recibidas = [];
+  await api("/api/sync", { metodo: "POST", cuerpo: { desde: 0, cambios: [
+    { ...base, id: "secreta-" + Date.now(), titulo: "🔒 Comprar anillo", fecha: aTexto(sumarMinutos(now, -1)), tipo: "tarea" },
+    { ...base, id: "secreto-" + Date.now(), titulo: "🔒 Cita: Anillo", fecha: aTexto(sumarMinutos(now, 7 * 1440)), tipo: "evento", anticipacion: "7", actualizada: Date.now() - 40 * 86400000 }] } });
+  await reloj();
+  assert.ok(recibidas.some((x) => x.datos.titulo === "Pendiente privado"), "la tarea");
+  assert.ok(recibidas.some((x) => x.datos.titulo === "📅 Pendiente privado"), "el aviso anticipado");
+  assert.doesNotMatch(JSON.stringify(recibidas), /anillo/i);
+});
+
+test("v3.29.3: acciones de citas validadas", async () => {
+  const enviar = (datos) => api("/api/acciones", { metodo: "POST", cuerpo: { tipo: "cita", datos } });
+  const cita = { titulo: "Museo", inicio: "2099-01-02 16:00", pasos: ["16:00 Ver un museo"], costo: 90, antes: [], sorpresa: true };
+  for (const mala of [{}, { op: "agregar" }, { op: "agregar", cita: { ...cita, inicio: "ayer" } }, { op: "agregar", cita: { ...cita, pasos: [] } },
+    { op: "agregar", cita: { ...cita, pasos: ["sin hora"] } }, { op: "agregar", cita: { ...cita, costo: "90" } }, { op: "agregar", cita: { ...cita, sorpresa: 1 } }, { op: "quitar", inicio: "x" }]) {
+    assert.equal((await enviar(mala)).estado, 400, JSON.stringify(mala));
+  }
+  assert.deepEqual((await enviar({ op: "agregar", cita: { ...cita, otro: 1 } })).datos.accion.datos, { op: "agregar", cita });
+  assert.deepEqual((await enviar({ op: "prefs", prefs: { gustos: "museos, cine", maximo: "200" } })).datos.accion.datos.prefs,
+    { con: "", gustos: ["museos", "cine"], zonas: [], ya: [], minimo: null, maximo: 200 });
 });

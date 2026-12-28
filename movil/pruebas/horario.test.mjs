@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { aTexto, desdeTexto } from "../publico/comun/fechas.js";
+import { aTexto, desdeTexto, sumarDias } from "../publico/comun/fechas.js";
 import {
-  choque, deIsoDia, describirDias, describirLibre, duracionMinutos, hablarDuracion, huecos, interpretarExcepcion,
+  choque, deIsoDia, describirDias, describirLibre, duracionMinutos, hablarDuracion, huecos, interpretarExcepcion, isoDia,
 } from "../publico/comun/horario.js";
 import { describirPlan, recomendar } from "../publico/comun/recomendador.js";
 
@@ -173,4 +173,36 @@ for (const c of horario.habitos_avisos) {
 }
 for (const c of horario.habitos_buscar) {
   test(`hábitos · buscar «${c.texto}»`, () => assert.equal(buscarHabito(c.texto, horario.habitos_todos)?.nombre ?? null, c.resultado));
+}
+
+// v3.29.1: editar sin romper la racha, días que se pueden marcar, cambios por texto y días libres
+import { editado, interpretarCambio, sePuedeMarcar } from "../publico/comun/habitos.js";
+import { esDiaLibre } from "../publico/comun/horario.js";
+for (const [i, c] of horario.habitos_editar.entries()) {
+  test(`hábito · editar ${i + 1}: ${JSON.stringify(c.cambios)}`, () => {
+    const r = editado(c.habito, c.cambios, deIsoDia(c.hoy));
+    if (!r.en_libres) delete r.en_libres;
+    assert.deepEqual(r, c.resultado);
+  });
+}
+for (const c of horario.habitos_marcables) {
+  test(`hábito · días que se pueden marcar: ${c.habito.nombre} ${c.habito.id}`, () => {
+    const hoy = deIsoDia(c.hoy);
+    const dias = Array.from({ length: 12 }, (_, i) => sumarDias(hoy, i - 9)).filter((d) => sePuedeMarcar(c.habito, d, hoy));
+    assert.deepEqual(dias.map(isoDia), c.resultado);
+  });
+}
+for (const c of horario.habitos_cambios) {
+  test(`hábito · cambiar por texto «${c.texto}»`, () => {
+    const r = interpretarCambio(c.texto, horario.habitos_todos);
+    assert.deepEqual(typeof r === "string" ? r : { id: r.habito.id, cambios: r.cambios }, c.resultado);
+  });
+}
+test("hábitos · en un día libre solo suenan los que lo piden", () => {
+  const c = horario.habitos_libres;
+  assert.deepEqual(avisosPendientes(c.habitos, {}, f(c.ahora), new Set(), undefined, true).map((h) => h.id), c.resultado);
+});
+for (const c of horario.dias_libres) {
+  test(`día libre · ${c.dia} ${c.excepciones[0]?.titulo ?? "sin nada anotado"}`, () =>
+    assert.equal(esDiaLibre(deIsoDia(c.dia), c.bloques, c.excepciones), c.resultado));
 }

@@ -7,7 +7,7 @@ movil/publico/comun/horario.js y recomendador.js dan exactamente lo mismo.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from nucleo.contexto import actividad_de_dict, bloque_de_dict, excepcion_de_dict
 from nucleo.horario import (choque, describir_dias, describir_libre, duracion_minutos, hablar_duracion, huecos,
@@ -200,7 +200,8 @@ def calcular_horario() -> dict:
     horas = [{"texto": t, "para": p, "hora": (lambda h: h and f"{h:%H:%M}")(leer_hora(t, p))} for t, p in HORAS]
     return {"excepciones": excepciones, "huecos": salida_huecos, "choques": choques, "planes": planes,
             "textos": textos, "actividades": actividades, "bloques": bloques, "horas": horas,
-            "categorias": categorias, "iconos": ICONO_CATEGORIA, **calcular_v325(), **calcular_v326(), **calcular_v328()}
+            "categorias": categorias, "iconos": ICONO_CATEGORIA, **calcular_v325(), **calcular_v326(), **calcular_v328(),
+            **calcular_v3291()}
 
 
 def _pausas(dia, bloques, excs, despertar, rutina, descansos):
@@ -331,6 +332,52 @@ HAB_AVISOS = [   # (marcas, ahora, avisados)
 ]
 HAB_BUSCAR = ["ya me lavé los dientes", "ya desayuné", "marca dormir temprano", "ya fui al gimnasio", "listo el desayuno",
               "ya me fui a dormir"]
+
+
+# v3.29.1: editar sin romper la racha, avisos en días libres, qué días se pueden marcar
+ANTES = {**DIENTES, "id": 4, "antes": [["2026-12-13", [0, 1, 2, 3, 4]]]}         # hasta el 13 era de lunes a viernes
+HAB_RACHAS += [(ANTES, _d(7, 8, 9, 10, 11, 14, 15, 16), "2026-12-17"),
+               ({**DIENTES, "id": 4}, _d(7, 8, 9, 10, 11, 14, 15, 16), "2026-12-17")]                     # sin 'antes': corta
+HAB_EDITAR = [   # (hábito, cambios, hoy)
+    (DESAYUNO, {"dias": [6, 0, 1, 2, 3, 4, 5]}, "2026-12-17"), (DESAYUNO, {"dias": [0, 1, 2, 3, 4], "hora": None}, "2026-12-17"),
+    (DORMIR, {"nombre": "Acostarme", "hora": "23:00", "en_libres": True}, "2026-12-17"),
+    (DORMIR, {"dias": [0]}, "2026-12-15"),                                       # creado hoy: no hay un antes
+    (ANTES, {"dias": [5, 6]}, "2026-12-14"), (ANTES, {"dias": [5, 6]}, "2026-12-17")]
+HAB_MARCABLES = [(DIENTES, "2026-12-17"), (DESAYUNO, "2026-12-17"), (DORMIR, "2026-12-17"), (ANTES, "2026-12-17")]
+HAB_CAMBIOS = ["desayunar a las 6:30", "dormir temprano a las 11 de la noche", "Desayunar de lunes a sábado a las 7",
+               "lavarme los dientes sin aviso", "desayunar", "correr a las 6", "dientes los fines de semana"]
+_SANNA = {"dias": [0, 1, 2, 3, 4], "inicio": "08:00", "fin": "17:00", "titulo": "Trabajo en Sanna", "traslado": 0}
+_CURSO = {"dias": [3], "inicio": "19:00", "fin": "22:00", "titulo": "Clase de Redes", "traslado": 0}
+_exc = lambda filtro, titulo: {"desde": "2026-12-17", "hasta": "2026-12-20", "filtro": filtro, "titulo": titulo}      # noqa: E731
+DIAS_LIBRES = [  # (día, bloques, excepciones)
+    ("2026-12-17", [_SANNA, _CURSO], [_exc("", "Vacaciones")]), ("2026-12-17", [_SANNA, _CURSO], [_exc("traba", "No trabajo")]),
+    ("2026-12-18", [_SANNA, _CURSO], [_exc("traba", "No trabajo")]), ("2026-12-19", [_SANNA], [_exc("traba", "No trabajo")]),
+    ("2026-12-21", [_SANNA], [_exc("", "Vacaciones")]), ("2026-12-20", [], []), ("2026-12-19", [], [_exc("", "Feriado")])]
+
+
+def calcular_v3291() -> dict:
+    from nucleo.contexto import bloque_de_dict, cambios_de_habito, excepcion_de_dict, habito_a_dict, habito_de_dict
+    from nucleo.habitos import avisos_pendientes, editado, interpretar_cambio, se_puede_marcar
+    from nucleo.horario import es_dia_libre
+    dia = date.fromisoformat
+    texto_hora = lambda c: {**c, "hora": f"{c['hora']:%H:%M}" if c["hora"] else None} if "hora" in c else c    # noqa: E731
+    cambios = []
+    for t in HAB_CAMBIOS:
+        r = interpretar_cambio(t, [habito_de_dict(x) for x in (DIENTES, DESAYUNO, DORMIR)])
+        cambios.append({"texto": t, "resultado": r if isinstance(r, str) else {"id": r[0].id, "cambios": texto_hora(
+            {k: list(v) if k == "dias" else v for k, v in r[1].items()})}})
+    todos = [DIENTES, {**DESAYUNO, "hora": "06:00", "en_libres": True}]
+    return {
+        "habitos_editar": [{"habito": h, "cambios": c, "hoy": d, "resultado": habito_a_dict(
+            editado(habito_de_dict(h), cambios_de_habito(c), dia(d)))} for h, c, d in HAB_EDITAR],
+        "habitos_marcables": [{"habito": h, "hoy": d, "resultado": [
+            x.isoformat() for x in (dia(d) + timedelta(days=i) for i in range(-9, 3)) if se_puede_marcar(habito_de_dict(h), x, dia(d))]}
+            for h, d in HAB_MARCABLES],
+        "habitos_cambios": cambios,
+        "habitos_libres": {"habitos": todos, "ahora": "2026-12-17 06:10", "resultado": [h.id for h in avisos_pendientes(
+            [habito_de_dict(x) for x in todos], {}, _f("2026-12-17 06:10"), set(), dia_libre=True)]},
+        "dias_libres": [{"dia": d, "bloques": bl, "excepciones": ex, "resultado": es_dia_libre(
+            dia(d), [bloque_de_dict(b) for b in bl], [excepcion_de_dict(e) for e in ex])} for d, bl, ex in DIAS_LIBRES]}
 
 
 def calcular_v328() -> dict:

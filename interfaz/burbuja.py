@@ -148,7 +148,7 @@ class Burbuja(QWidget):
         else:
             cabecera, hora, dibujo, color = "Es la hora", f"{tarea.fecha:%H:%M}", "campana", ZAFIRO["acento_tinta"]
         insiste = bool(insistencia) and not tarea.es_evento
-        self._pintar(color, cabecera, tarea.titulo, f"+{en_cola} aviso(s) más esperando" if en_cola else "",
+        self._pintar(color, cabecera, tarea.visible, f"+{en_cola} aviso(s) más esperando" if en_cola else "",
                      hora=hora, dibujo=dibujo, calido=insiste)
         self._medir(insistencia + 1 if insiste else 0, color)
         self._poner_lista([])

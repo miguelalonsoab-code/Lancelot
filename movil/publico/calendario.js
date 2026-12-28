@@ -27,7 +27,7 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * h = { el, ctx, tareas, ahora, modo ("mes" | "semana"), mes (1.er día del mes), dia, elegirDia(d),
- *       cambiarMes(±1), cambiarSemana(±1), cambiarModo(m), tocarTarea(t), agendar(plan), hecha(sugerencia), misCosas() }
+ *       cambiarMes(±1), cambiarSemana(±1), cambiarModo(m), tocarTarea(t), agendar(plan), hecha(sugerencia), misCosas(), fechas() }
  */
 export function pintarCalendario(contenedor, h) {
   const { el } = h;
@@ -161,6 +161,7 @@ function agenda(h) {
     }
   }
   partes.push(el("button", { class: "enlace mis-cosas", onclick: h.misCosas }, icono("calendario", 16), "Horario, días libres y actividades"));
+  partes.push(el("button", { class: "enlace mis-cosas", onclick: h.fechas }, icono("regalo", 16), "Fechas importantes"));      // v3.29.2
   return el("section", { class: "agenda" }, partes);
 }
 

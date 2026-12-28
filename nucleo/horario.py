@@ -425,6 +425,16 @@ def del_dia(dia: date, bloques: list[Bloque], excepciones: list[Excepcion] = ())
     return [b for b in bloques if dia.weekday() in b.dias and not any(e.libera(dia, b) for e in excepciones)]
 
 
+def es_dia_libre(dia: date, bloques: list[Bloque], excepciones: list[Excepcion]) -> bool:
+    """
+    v3.29.1: ¿anotaste ese día como libre? Vale «vacaciones» o «feriado», y también «el viernes no trabajo» si con eso
+    no te queda nada fijo. Un domingo cualquiera sin horario no cuenta: es un día normal tuyo.
+    """
+    if any(e.desde <= dia <= e.hasta and not e.filtro for e in excepciones):
+        return True
+    return any(dia.weekday() in b.dias for b in bloques) and not del_dia(dia, bloques, excepciones)
+
+
 def ocupado(dia: date, bloques: list[Bloque], excepciones: list[Excepcion] = (),
             extras: list[tuple[datetime, datetime, str]] = ()) -> list[tuple[datetime, datetime, str]]:
     """

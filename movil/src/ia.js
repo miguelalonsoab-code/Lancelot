@@ -38,7 +38,9 @@ export const FORMAS_COMANDO = [
   "¿Qué hago hoy?", "mi horario", "mis días libres", "El 1 de noviembre no trabajo", "modo estudio 50",
   "modo silencio", "quita el silencio", "resumen semanal", "mis hábitos",
   "nuevo hábito: lavarme los dientes todos los días a las 6", "ya me lavé los dientes", "borra el hábito de leer",
-  "ya fui al gimnasio", "mis actividades", "Motívame", "¿Qué hora es?", "¿Qué sabes de mí?",
+  "cambia el hábito de leer a las 9 de la noche", "ayer me lavé los dientes",
+  "mis fechas importantes", "¿Cuándo es el cumpleaños de mamá?", "idea de regalo para mamá: una cartera",
+  "planea una cita", "ya fui al gimnasio", "mis actividades", "Motívame", "¿Qué hora es?", "¿Qué sabes de mí?",
   "me despierto a las 6:30", "meta de estudio 120 minutos", "abre spotify",
 ];
 
@@ -111,8 +113,8 @@ export function textoDe(resultado) {
  * Prueba los modelos en orden: pasa al siguiente si da error (p. ej. lo retiraron) o si vino vacío.
  * Sin «pensar en voz alta»: para reescribir una frase solo gastaría Neurons y espacio de la respuesta.
  */
-export async function preguntarIa(ejecutar, messages, preferido) {
-  const pedido = { messages, max_completion_tokens: 200, temperature: 0.1, chat_template_kwargs: { enable_thinking: false } };
+export async function preguntarIa(ejecutar, messages, preferido, opciones = {}) {
+  const pedido = { messages, max_completion_tokens: 200, temperature: 0.1, chat_template_kwargs: { enable_thinking: false }, ...opciones };
   let error = null;
   for (const modelo of new Set([preferido, ...MODELOS_IA].filter(Boolean))) {
     try {

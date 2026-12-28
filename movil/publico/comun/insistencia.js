@@ -6,6 +6,7 @@
  * Bloques y excepciones: los del contexto (ver horario.js). Pausas: [inicio, fin, título] (rutina y descansos).
  */
 import { aTexto, conHora, desdeTexto, hhmm, sumarMinutos } from "./fechas.js";
+import { tituloVisible } from "./interprete.js";
 import { categoriaDe, delDia, hm, isoDia } from "./horario.js";
 
 export const PASOS_REAVISO = [10, 30];
@@ -95,9 +96,9 @@ export function resumenPendientes(tareas, ahora, momento = "noche") {
   if (!vencidas.length && !hoy.length) return null;
   const partes = [];
   if (vencidas.length) {
-    partes.push(`${vencidas.length} vencida${vencidas.length > 1 ? "s" : ""}: ${nombres(vencidas.map((t) => t.titulo))}`);
+    partes.push(`${vencidas.length} vencida${vencidas.length > 1 ? "s" : ""}: ${nombres(vencidas.map((t) => tituloVisible(t.titulo)))}`);
   }
-  if (hoy.length) partes.push(`${hoy.length} para hoy: ${nombres(hoy.map((t) => `${t.titulo} (${hhmm(t.f)})`))}`);
+  if (hoy.length) partes.push(`${hoy.length} para hoy: ${nombres(hoy.map((t) => `${tituloVisible(t.titulo)} (${hhmm(t.f)})`))}`);
   const pregunta = { manana: "¿Con cuál empiezas?", tarde: "¿Cuál sacas ahora?",
     noche: "¿Cierras alguna antes de dormir o la pasamos a mañana?" }[momento];
   return [TITULO_REVISION[momento], `${partes.join(" · ")}. ${pregunta}`];

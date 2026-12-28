@@ -11,7 +11,10 @@
 import { conHora, desdeTexto, soloFecha, sumarDias, sumarMinutos } from "./comun/fechas.js";
 import { categoriaDe, coincide, deIsoDia, duracionMinutos as dm, huecos, isoDia, lunesDe, pausasDelDia, raiz, vueltaDe }
   from "./comun/horario.js";
-import { normalizar } from "./comun/interprete.js";
+import { editado } from "./comun/habitos.js";
+import { aplicarCambio } from "./comun/importantes.js";
+import { aplicarCitas } from "./comun/citas.js";
+import { normalizar, tituloVisible } from "./comun/interprete.js";
 import { siguienteOcurrencia } from "./comun/planificador.js";
 import { recomendar } from "./comun/recomendador.js";
 
@@ -19,7 +22,7 @@ const MIN = 60000;
 const vacio = { perfil: { despertar: "06:00", dormir: "23:00", meta_estudio: 0, minutos_para_arrancar: 30,
   descanso_trabajo: 30, descanso_clase: 15 },
   horario: [], excepciones: [], actividades: [], hechas: {}, estudio: {}, evitar: {}, sugeridas: [],
-  habitos: [], marcas: {}, habitos_avisados: [] };     // v3.28
+  habitos: [], marcas: {}, habitos_avisados: [], personas: [], citas: null };     // v3.28 · v3.29.2: personas
 
 /** El contexto de la laptop + lo hecho aquí que todavía no llegó allá. */
 export function combinar(contexto, acciones = []) {
@@ -30,9 +33,13 @@ export function combinar(contexto, acciones = []) {
   let horario = [...c.horario];
   let perfil = { ...c.perfil };
   const sugeridas = new Set(c.sugeridas);
+  const personas = acciones.filter((a) => a.tipo === "persona").reduce((ps, a) => aplicarCambio(ps, a.datos), c.personas);   // v3.29.2
+  const citas = acciones.filter((a) => a.tipo === "cita").reduce((e, a) => aplicarCitas(e, a.datos), aplicarCitas(c.citas, {}));   // v3.29.3
   let habitos = [...c.habitos];                                              // v3.28
   const marcas = Object.fromEntries(Object.entries(c.marcas).map(([k, v]) => [k, [...v]]));
   const mismaExc = (x, e) => x.desde === e.desde && x.hasta === e.hasta && x.filtro === e.filtro;
+  // v3.29.1: un hábito se nombra por su id o, si lo creaste aquí y la laptop aún no le dio uno, por su nombre
+  const suHabito = (d) => habitos.find((x) => (d.habito !== undefined ? normalizar(x.nombre) === normalizar(d.habito) : x.id === d.id));
   for (const a of acciones) {                        // en orden: «agregar y después quitar» queda quitado
     if (a.tipo === "quitar_excepcion") excepciones = excepciones.filter((x) => !mismaExc(x, a.datos));
     if (a.tipo === "quitar_actividad") actividades = actividades.filter((x) => x.id !== a.datos.id);
@@ -54,11 +61,16 @@ export function combinar(contexto, acciones = []) {
       actividades.push({ ...a.datos, id: null, pendiente: true });
     }
     if (a.tipo === "habito" && !habitos.some((x) => normalizar(x.nombre) === normalizar(a.datos.nombre))) {
-      habitos.push({ ...a.datos, id: null, creado: a.datos.creado || null, pendiente: true });   // sin id hasta la laptop
+      // id provisional (texto) hasta que la laptop le dé el suyo: con él ya se puede marcar, editar y quitar
+      habitos.push({ ...a.datos, id: `n:${normalizar(a.datos.nombre)}`, creado: a.datos.creado || null, pendiente: true });
     }
-    if (a.tipo === "quitar_habito") habitos = habitos.filter((x) => x.id !== a.datos.id);
-    if (a.tipo === "marca_habito") {                   // marcar o desmarcar: se ve al instante
-      const k = String(a.datos.id), dias = new Set(marcas[k] || []);
+    if (a.tipo === "quitar_habito") { const h = suHabito(a.datos); habitos = habitos.filter((x) => x !== h); }
+    if (a.tipo === "editar_habito") {
+      const h = suHabito(a.datos);
+      habitos = habitos.map((x) => (x === h ? { ...editado(x, a.datos.cambios, deIsoDia(a.datos.dia)), cambioPendiente: true } : x));
+    }
+    if (a.tipo === "marca_habito" && suHabito(a.datos)) {      // marcar o desmarcar: se ve al instante
+      const k = String(suHabito(a.datos).id), dias = new Set(marcas[k] || []);
       if (a.datos.hecho === false) dias.delete(a.datos.dia); else dias.add(a.datos.dia);
       if (dias.size) marcas[k] = [...dias].sort(); else delete marcas[k];
     }
@@ -76,7 +88,7 @@ export function combinar(contexto, acciones = []) {
   }
   excepciones.sort((x, y) => (x.desde < y.desde ? -1 : x.desde > y.desde ? 1 : 0));
   horario.sort((x, y) => Math.min(...x.dias) - Math.min(...y.dias) || (x.inicio < y.inicio ? -1 : x.inicio > y.inicio ? 1 : 0));
-  return { ...c, hechas, excepciones, actividades, horario, perfil, sugeridas, habitos, marcas, conocido: Boolean(contexto) };
+  return { ...c, hechas, excepciones, actividades, horario, perfil, sugeridas, habitos, marcas, personas, citas, conocido: Boolean(contexto) };
 }
 
 /** Las veces que hiciste cada actividad entre dos días (incluidos): { id: n } y el Set de las de 'dia'. */
@@ -108,7 +120,7 @@ export function tareasDelDia(tareas, dia, maximo = 400) {
 
 /** Lo ocupado por tareas/eventos con duración ese día: [(inicio, fin, título)] */
 const ocupacionesDe = (tareas, dia) => tareasDelDia(tareas, dia).filter((t) => t.duracion)
-  .map((t) => [t.ocurrencia, sumarMinutos(t.ocurrencia, t.duracion), t.titulo]);
+  .map((t) => [t.ocurrencia, sumarMinutos(t.ocurrencia, t.duracion), tituloVisible(t.titulo)]);
 
 /** Horas libres de ese día (si es hoy, desde 'ahora'), igual que horas_libres() de la laptop. */
 export function horasLibres(ctx, tareas, dia, ahora, minimo = 30) {
@@ -174,7 +186,7 @@ export function agendaDelDia(ctx, tareas, dia, ahora) {
   }
   for (const t of tareasDelDia(tareas, dia)) {
     items.push({ tipo: t.tipo === "evento" ? "evento" : "tarea", inicio: t.ocurrencia,
-                 fin: t.duracion ? sumarMinutos(t.ocurrencia, t.duracion) : null, titulo: t.titulo, tarea: t,
+                 fin: t.duracion ? sumarMinutos(t.ocurrencia, t.duracion) : null, titulo: tituloVisible(t.titulo), tarea: t,
                  sugerida: esSugerida(ctx, t) });
   }
   if (ctx.horario.length || ctx.conocido) {

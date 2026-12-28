@@ -37,7 +37,7 @@ def ms(fecha: datetime) -> int:
 class TestInterpreteEventos(unittest.TestCase):
     def test_evento_por_palabra_clave(self):
         r = interpretar("el 15 de noviembre aniversario", AHORA)
-        self.assertEqual((r.titulo, r.tipo, r.repeticion, r.avisos), ("Aniversario", "evento", "anual", "7,1"))
+        self.assertEqual((r.titulo, r.tipo, r.repeticion, r.avisos), ("Aniversario", "evento", "anual", "30,7,1"))
 
     def test_si_empieza_con_verbo_es_tarea(self):
         for texto in ("estudiar para el examen mañana", "comprar regalo de cumpleaños el viernes",
@@ -164,7 +164,7 @@ class TestSaludoYDialogo(unittest.TestCase):
         self.assertEqual(paso.texto, "¿Qué te recuerdo?")
         paso = d.responder("aniversario", AHORA)
         self.assertEqual((paso.tipo, paso.titulo, paso.clase, paso.repeticion, paso.avisos),
-                         ("crear", "Aniversario", "evento", "anual", "7,1"))
+                         ("crear", "Aniversario", "evento", "anual", "30,7,1"))
 
 
 class TestFrases(unittest.TestCase):
@@ -255,7 +255,7 @@ class TestAsistenteV310(unittest.TestCase):
     def test_evento_por_voz(self):
         self.a.voz.procesar_orden("el 15 de diciembre es mi aniversario")
         [t] = self.a.almacen.pendientes()
-        self.assertEqual((t.titulo, t.tipo, t.repeticion, t.anticipacion), ("Mi aniversario", "evento", "anual", "7,1"))
+        self.assertEqual((t.titulo, t.tipo, t.repeticion, t.anticipacion), ("Mi aniversario", "evento", "anual", "30,7,1"))
         self.assertIn("Evento", self.a.burbuja.titulo.text())
 
     def test_panel_selector_tarea_evento(self):

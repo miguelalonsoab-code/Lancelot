@@ -46,6 +46,19 @@ REGLAS = [
     (r"^(?:(?:abre |abrir |ver |muestrame |muestra )?(?:mi vision|mis metas)|vision board|vision)$", "vision", None),
     (r"^(?:(?:cual es )?(?:mi|la) meta (?:de hoy|del dia)|meta (?:de hoy|del dia))$", "meta_dia", None),
     (r"^(?:nueva meta|meta nueva|agrega(?:r)? (?:la |una )?meta|anota (?:la |una )?meta)\s*:?\s+(.+)$", "meta_nueva", "original"),
+    # Citas y sorpresas (v3.29.3). «cita con el dentista mañana» sigue siendo una tarea
+    (r"^(?:(?:planea|planeame|planear|planifica|planificar|organiza|organizame|organizar|arma|armame|propon|proponme|sugiere|sugiereme|"
+     r"ideas (?:para|de)) (?:una |la |mi )?citas?(?: (?:sorpresa|romantica))?(?: con (?:mi )?[a-z]+)?|"
+     r"(?:(?:abre |abrir |ver |muestrame )?mis |abre |ver )citas|a donde (?:salimos|vamos)|"
+     r"(?:planea|planear|organiza|organizar) una (?:salida|sorpresa))$", "citas", None),
+    # Fechas importantes (v3.29.2): cumpleaños, aniversarios e ideas de regalo
+    (r"^(?:(?:abre |abrir |ver |muestrame )?(?:mis )?fechas importantes|(?:cuales son )?(?:mis |los |las )?(?:proximos |proximas )"
+     r"(?:cumpleanos|fechas|fechas importantes)|cumpleanos|que (?:fechas|cumpleanos) (?:se acercan|vienen|hay))$", "fechas", None),
+    (r"^(?:cuando (?:es|cae|cumple)|cuanto falta para|que dia es) (?:el |mi |nuestro )?((?:cumpleanos|cumple|aniversario)(?: .+)?)$",
+     "fecha_de", "texto"),
+    (r"^(?:(?:mis )?ideas (?:de regalo )?(?:para|de)|que le (?:regalo|puedo regalar) a) (.+)$", "ideas_de", "original"),
+    (r"^(?:(?:nueva )?idea(?: de regalo)?|regalo) (?:para|de) ([^:]{2,40}?)\s*:\s+(.+)$", "idea_regalo", "dos_originales"),
+    (r"^(?:nueva )?idea de regalo para (?:mi )?(\S+) (.+)$", "idea_regalo", "dos_originales"),       # por voz no hay «:»
     (r"^" + _PREFIJO + r"(?:modo )?(?:estudio|estudiar|enfoque|concentracion|pomodoro)"
      r"(?: (?:de |por )?(\d{1,3})(?: ?(?:min|mins|minutos))?)?$", "estudio", "minutos"),
     (r"^(?:a estudiar|vamos a estudiar|hora de estudiar)$", "estudio", None),
@@ -134,8 +147,13 @@ REGLAS = [
     (r"^(?:nuevo habito|habito nuevo|agrega(?:r)? (?:el |un )?habito|anota (?:el |un )?habito|habito)\s*:?\s+(.+)$",
      "habito_nuevo", "original"),
     (r"^(?:borra|borrar|elimina|quita) (?:el )?habito (?:de )?(.+)$", "habito_borrar", "texto"),
+    (r"^(?:marca(?:r)?|cumpli|hecho) (?:el )?habito (?:de )?(.+?) (?:de )?ayer$", "habito_ayer", "texto"),      # v3.29.1
     (r"^(?:marca(?:r)?|cumpli|hecho) (?:el )?habito (?:de )?(.+?)(?: como hecho)?$", "habito_hecho", "texto"),
     # «ya …» que no fue ningún comando de arriba: si nombra un hábito se marca (si no, se avisa; nunca es una tarea)
+    # v3.29.1: editar y marcar ayer (antes que «ya …», que marca hoy)
+    (r"^(?:cambia(?:r)?|edita(?:r)?|mueve|pasa) (?:el |mi )?habito (?:de )?(.+)$", "habito_editar", "original"),
+    (r"^ayer (?:si |ya )?(.{3,})$", "habito_ayer", "texto"),
+    (r"^ya (.{3,}) ayer$", "habito_ayer", "texto"),
     (r"^ya (?!termine$)(.{3,})$", "habito_hecho", "texto"),
     # Frases (v3.10). "guarda esta frase: …" conserva tus mayúsculas y tildes (ver "original")
     (r"^(?:guarda|guardar|guardame|anota|agrega|aprende|aprendete|recuerda) (?:esta|la|una|mi|esta otra|otra) "
@@ -183,6 +201,8 @@ def interpretar_comando(texto: str) -> Comando | None:
             return Comando(accion, texto=m.group(1).strip(" ."), destino=m.group(2), navegador=m.group(3))
         if captura == "categoria":
             return Comando(accion, texto=m.group(1).strip(" ,.:"), destino=SINONIMOS_CATEGORIA[m.group(2)])
+        if captura == "dos_originales":
+            return Comando(accion, texto=original[m.start(1):m.end(1)].strip(" ."), destino=original[m.start(2):m.end(2)].strip(" ."))
         if captura == "dos_textos":
             apodo = m.group(1).strip(" ,.")
             return Comando(accion, texto=apodo, destino=m.group(2).strip(" ."))

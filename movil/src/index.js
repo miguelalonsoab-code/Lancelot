@@ -11,22 +11,25 @@
  *                         │
  *                    cada minuto ──► notificación push ──► celular
  */
-import { DIAS_CORTOS, aTexto, ahoraEn, conHora, ddmm, desdeTexto, describirFaltan, diaSemana, hhmm, sumarMinutos }
+import { DIAS_CORTOS, aTexto, ahoraEn, conHora, ddmm, desdeTexto, describirFaltan, diaSemana, hhmm, soloFecha, sumarMinutos }
   from "../publico/comun/fechas.js";
-import { interpretar } from "../publico/comun/interprete.js";
+import { esPrivado, interpretar, tituloVisible } from "../publico/comun/interprete.js";
 import { aManana } from "../publico/comun/planificador.js";
 import { Almacen, REPETICIONES_VALIDAS, TIPOS_VALIDOS, limpiarAnticipacion, limpiarDuracion } from "./almacen.js";
 import { enviar } from "./push.js";
-import { huecos, isoDia } from "../publico/comun/horario.js";
+import { esDiaLibre, huecos, isoDia } from "../publico/comun/horario.js";
 import { combinar, horasLibres, pausasDe, planDelDia } from "../publico/contexto.js";
 import { avisoDespertar } from "../publico/comun/frases.js";
 import { LIMITE_REAVISO, esUltimoReaviso, momentoTranquilo, momentosRevision, reavisoPendiente,
   registroReaviso, resumenPendientes, revisionPendiente } from "../publico/comun/insistencia.js";
 import { accionValida, autorizado, firmarAccion } from "./seguridad.js";
 import { avisosPendientes, claveAviso, textoAviso } from "../publico/comun/habitos.js";
+import { detalleAviso } from "../publico/comun/importantes.js";
 import { LIMITE_IA_DIA, MAX_TEXTO_IA, limpiarRespuesta, mensajesIa, preguntarIa, respuestaFalsa } from "./ia.js";
+import { leerPlanes, leerRato, mensajesCitas } from "./citas.js";
+import { limpiarPrefs } from "../publico/comun/citas.js";
 
-const VERSION_SERVIDOR = "2.3";   // (el archivo principal de un Worker solo puede exportar "default")
+const VERSION_SERVIDOR = "2.6";   // (el archivo principal de un Worker solo puede exportar "default")
 
 export default {
   async fetch(request, env) {
@@ -112,7 +115,14 @@ async function atender(request, env) {
   if (ruta === "/api/preferencias" && metodo === "GET") return json(await almacen.preferencias());
   // v3.19: lo que sabe la laptop (para que el celular calcule horas libres y sugerencias) y lo hecho aquí
   if (ruta === "/api/contexto" && metodo === "GET") {
-    return json({ ahora: aTexto(ahora), contexto: await almacen.contexto(), acciones: await almacen.acciones() });
+    return json({ ahora: aTexto(ahora), contexto: await almacen.contexto(), acciones: await almacen.acciones(),
+      avisar_habitos: (await almacen.leerAjuste("habitos_celular"))?.activo !== false });
+  }
+  if (ruta === "/api/habitos/avisos" && metodo === "POST") {           // v3.29.1: el interruptor del celular
+    const { activo } = await leerJson(request);
+    if (typeof activo !== "boolean") throw new ErrorPedido("Falta activo (true o false)");
+    await almacen.guardarAjuste("habitos_celular", { activo });
+    return json({ activo });
   }
   if (ruta === "/api/acciones" && metodo === "POST") {
     const { tipo, datos } = validarAccion(await leerJson(request));
@@ -121,6 +131,7 @@ async function atender(request, env) {
     }
     return json({ accion: await almacen.agregarAccion(tipo, datos) }, 201);
   }
+  if (ruta === "/api/citas" && metodo === "POST") return proponerCitas(await leerJson(request), env, almacen, ahora);  // v3.29.3
   if (ruta === "/api/ia" && metodo === "POST") return entenderConIa(await leerJson(request), env, almacen, ahora);  // v3.28.2
   if (ruta === "/api/vencidas/manana" && metodo === "POST") {
     const vencidas = (await almacen.pendientes()).filter((t) => t.fecha <= aTexto(ahora) && t.tipo !== "evento");
@@ -284,6 +295,16 @@ function validarContexto(c) {
   return c;
 }
 
+/** v3.29.1: de qué hábito habla: su {id}, o {habito: nombre} si lo creaste en el celular y la laptop aún no le dio id. */
+function refHabito(d) {
+  if (Number.isInteger(d.id) && d.id > 0) return { id: d.id };
+  const habito = d.id === undefined && typeof d.habito === "string" ? d.habito.trim().slice(0, 60) : "";
+  if (!habito) throw new ErrorPedido("Acción inválida");
+  return { habito };
+}
+
+const esMomento = (x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x) && Boolean(desdeTexto(x));
+
 /** Lo que el celular pide hacer a la laptop. Se valida todo: lo que entra aquí, la laptop lo aplica. */
 function validarAccion(a) {
   const tipo = a?.tipo, d = a?.datos || {};
@@ -378,15 +399,46 @@ function validarAccion(a) {
     if (d.creado !== undefined) datos.creado = d.creado;
     return { tipo, datos };
   }
-  if (tipo === "quitar_habito") {
-    if (!Number.isInteger(d.id) || d.id <= 0) throw new ErrorPedido("Acción inválida");
-    return { tipo, datos: { id: d.id } };
-  }
-  if (tipo === "marca_habito") {
-    if (!Number.isInteger(d.id) || d.id <= 0 || !esDia(d.dia) || typeof (d.hecho ?? true) !== "boolean") {
+  if (tipo === "persona") {                    // v3.29.2: ideas de regalo y años (ver comun/importantes.js)
+    const nombre = String(d.nombre ?? "").trim().slice(0, 40), datos = { nombre, op: d.op };
+    const texto = String(d.texto ?? "").trim().slice(0, 120), anio = d.anio ?? null;
+    if (!nombre || !["idea", "quitar", "dada", "anio"].includes(d.op) || (d.op !== "anio" && !texto) ||
+        (d.op === "anio" && !["cumple", "aniversario"].includes(d.clase)) ||
+        (anio !== null && (!Number.isInteger(anio) || anio < 1900 || anio > 2200))) {
       throw new ErrorPedido("Acción inválida");
     }
-    return { tipo, datos: { id: d.id, dia: d.dia, hecho: d.hecho ?? true } };
+    if (d.op === "anio") Object.assign(datos, { clase: d.clase, anio });
+    else { datos.texto = texto; if (d.op === "dada") datos.anio = anio; }
+    return { tipo, datos };
+  }
+  if (tipo === "cita") {                       // v3.29.3: gustos, presupuesto y citas planeadas (ver comun/citas.js)
+    if (d.op === "prefs") return { tipo, datos: { op: "prefs", prefs: limpiarPrefs(d.prefs) } };
+    if (d.op === "quitar" && esMomento(d.inicio)) return { tipo, datos: { op: "quitar", inicio: d.inicio } };
+    const c = d.cita, textos = (x, n) => Array.isArray(x) && x.length <= n && x.every((y) => typeof y === "string" && y.trim() && y.length <= 160);
+    if (d.op !== "agregar" || !esMomento(c?.inicio) || typeof c.titulo !== "string" || !c.titulo.trim() || c.titulo.length > 60 ||
+        !textos(c.pasos, 5) || !c.pasos.length || c.pasos.some((p) => !/^\d{2}:\d{2} /.test(p)) || !textos(c.antes, 2) ||
+        !Number.isInteger(c.costo) || c.costo < 0 || typeof c.sorpresa !== "boolean") {
+      throw new ErrorPedido("Cita inválida");
+    }
+    return { tipo, datos: { op: "agregar", cita: { titulo: c.titulo.trim(), inicio: c.inicio, pasos: c.pasos, costo: c.costo, antes: c.antes, sorpresa: c.sorpresa } } };
+  }
+  if (tipo === "quitar_habito") return { tipo, datos: refHabito(d) };
+  if (tipo === "marca_habito") {
+    if (!esDia(d.dia) || typeof (d.hecho ?? true) !== "boolean") throw new ErrorPedido("Acción inválida");
+    return { tipo, datos: { ...refHabito(d), dia: d.dia, hecho: d.hecho ?? true } };
+  }
+  if (tipo === "editar_habito") {              // v3.29.1: solo viaja lo que cambió, y el día en que lo cambiaste
+    const c = d.cambios && typeof d.cambios === "object" ? d.cambios : {}, cambios = {};
+    if (c.nombre !== undefined) cambios.nombre = String(c.nombre).trim().slice(0, 60);
+    if (c.dias !== undefined) cambios.dias = Array.isArray(c.dias) ? [...new Set(c.dias)].sort((x, y) => x - y) : [];
+    if (c.hora !== undefined) cambios.hora = c.hora;
+    if (c.en_libres !== undefined) cambios.en_libres = c.en_libres;
+    if (!Object.keys(cambios).length || !esDia(d.dia) || cambios.nombre === "" || (cambios.hora ?? null) !== null && !esHora(cambios.hora) ||
+        (cambios.dias && (!cambios.dias.length || cambios.dias.some((x) => !Number.isInteger(x) || x < 0 || x > 6))) ||
+        !["undefined", "boolean"].includes(typeof cambios.en_libres)) {
+      throw new ErrorPedido("Hábito inválido");
+    }
+    return { tipo, datos: { ...refHabito(d), cambios, dia: d.dia } };
   }
   if (tipo === "sugerida") {
     const tarea = String(d.tarea ?? "");
@@ -437,15 +489,15 @@ async function accionDeNotificacion({ id, fecha, accion, firma, nombre }, env) {
   const ahora = ahoraDe(env);
   if (accion === "hecho") {
     const r = await almacen.completar(id, ahora, fecha);
-    return json({ ok: true, mensaje: r?.yaResuelta ? "Esa tarea ya estaba resuelta." : `✓ ${tarea.titulo}` });
+    return json({ ok: true, mensaje: r?.yaResuelta ? "Esa tarea ya estaba resuelta." : `✓ ${tituloVisible(tarea.titulo)}` });
   }
   if (accion === "manana") {                       // v3.26: el botón del último re-aviso
     const nueva = aManana(desdeTexto(tarea.fecha), ahora);
     await almacen.reprogramar(id, aTexto(nueva));
-    return json({ ok: true, mensaje: `Mañana a las ${hhmm(nueva)}: ${tarea.titulo}` });
+    return json({ ok: true, mensaje: `Mañana a las ${hhmm(nueva)}: ${tituloVisible(tarea.titulo)}` });
   }
   await almacen.posponer(id, 10, ahora);
-  return json({ ok: true, mensaje: `+10 min: ${tarea.titulo}` });
+  return json({ ok: true, mensaje: `+10 min: ${tituloVisible(tarea.titulo)}` });
 }
 
 /** Botones de la notificación de hueco libre. id = cuándo empezó el hueco; que = "estudio" o id de actividad. */
@@ -486,9 +538,11 @@ async function enviarATodos(env, almacen, datos, firmas = new Map()) {
 }
 
 /** "falta 1 semana · dom 15/11 09:00" */
-const textoPrevio = (f, ahora) => {
+const textoPrevio = (f, ahora, t, personas) => {
   const faltan = describirFaltan(f, ahora);
-  return `${faltan.charAt(0).toUpperCase()}${faltan.slice(1)} · ${DIAS_CORTOS[diaSemana(f)]} ${ddmm(f)} ${hhmm(f)}`;
+  const detalle = t.repeticion === "anual" ? detalleAviso(t.titulo, personas, f, Math.round((soloFecha(f) - soloFecha(ahora)) / 86400000)) : "";
+  return `${faltan.charAt(0).toUpperCase()}${faltan.slice(1)} · ${DIAS_CORTOS[diaSemana(f)]} ${ddmm(f)} ${hhmm(f)}` +
+    (detalle && `\n${detalle}`);
 };
 
 /** Lo que corre cada minuto. */
@@ -521,11 +575,14 @@ async function avisarVencidas(env) {
   // Avisos anticipados de eventos ("📅 Aniversario · falta 1 semana"). Un solo intento: si no llegó,
   // el próximo aviso (o el del mismo día) lo cubre.
   const conGracia = sumarMinutos(ahora, -MINUTOS_GRACIA_PREVIO);
-  for (const { tarea: t } of await almacen.porAvisarAntes(conGracia, zonaDe(env), horaAvisoDe(env))) {
+  const previos = await almacen.porAvisarAntes(conGracia, zonaDe(env), horaAvisoDe(env));
+  // v3.29.2: a un cumpleaños se le suma cuántos cumple y cuántas ideas de regalo tienes (nunca cuáles)
+  const { personas } = previos.length ? combinar(await almacen.contexto(), await almacen.acciones()) : { personas: [] };
+  for (const { tarea: t } of previos) {
     if (puedeAvisar) {
       if (intentos >= MAX_ENVIOS_POR_MINUTO) break;
       const r = await enviarATodos(env, almacen, {
-        tipo: "previo", id: t.id, titulo: `📅 ${t.titulo}`, cuerpo: textoPrevio(desdeTexto(t.fecha), ahora),
+        tipo: "previo", id: t.id, titulo: `📅 ${tituloVisible(t.titulo)}`, cuerpo: textoPrevio(desdeTexto(t.fecha), ahora, t, personas),
       }, firmas);
       intentos += r.intentos;
     }
@@ -543,7 +600,7 @@ async function avisarVencidas(env) {
 async function avisoDeTarea(env, t, botones, extra = {}) {
   const firmas = {};
   for (const b of botones) firmas[b] = await firmarAccion(env, t.id, t.fecha, b);
-  return { tipo: "tarea", evento: t.tipo === "evento", id: t.id, titulo: t.titulo, fecha: t.fecha,
+  return { tipo: "tarea", evento: t.tipo === "evento", id: t.id, titulo: tituloVisible(t.titulo), fecha: t.fecha,
            hora: hhmm(desdeTexto(t.fecha)), firmas, ...extra };
 }
 
@@ -611,6 +668,40 @@ async function avisarRevision(env, almacen, ahora, firmas) {
 }
 
 // ------------------------------------------------------------ IA de respaldo (v3.28.2)
+/** Cuenta un pedido a la IA (aunque falle: es un intento) y devuelve cuántos quedan hoy. Error si no hay IA o se acabaron. */
+async function gastarPedidoIa(env, almacen, ahora) {
+  if (!env.AI && !env.IA_FALSA) throw new ErrorPedido("La IA no está activada en tu servidor: corre «npm run configurar».", 503);
+  const hoy = isoDia(ahora);
+  const uso = await almacen.leerAjuste("ia_uso");
+  const usadas = uso?.dia === hoy && Number.isInteger(uso.n) ? uso.n : 0;
+  if (usadas >= LIMITE_IA_DIA) throw new ErrorPedido("Hoy ya le pregunté mucho a la IA. Mañana vuelve a estar.", 429);
+  await almacen.guardarAjuste("ia_uso", { dia: hoy, n: usadas + 1 });
+  return LIMITE_IA_DIA - usadas - 1;
+}
+
+/**
+ * v3.29.3: POST /api/citas { desde, hasta, prefs, ya, motivo } → { planes, restantes }. No anota nada: eliges tú.
+ * Sin planes que sirvan responde 502, y la laptop o el celular ponen los de base.
+ */
+async function proponerCitas(cuerpo, env, almacen, ahora) {
+  const rato = leerRato(cuerpo);
+  if (!rato || rato.hasta <= ahora) return json({ error: "Ese rato no sirve para una cita." }, 400);
+  const prefs = limpiarPrefs(cuerpo.prefs), { ya } = limpiarPrefs({ ya: cuerpo.ya });
+  const motivo = ["cumpleaños", "aniversario"].includes(cuerpo.motivo) ? cuerpo.motivo : "";
+  const restantes = await gastarPedidoIa(env, almacen, ahora);
+  let salida;
+  try {
+    salida = env.IA_FALSA ? respuestaFalsa(env.IA_FALSA, `cita ${cuerpo.desde}`)
+      : await preguntarIa((modelo, pedido) => env.AI.run(modelo, pedido), mensajesCitas({ prefs, ...rato, ya, motivo }), env.MODELO_IA,
+        { max_completion_tokens: 900, temperature: 0.8 });
+  } catch (e) {
+    console.error("IA (citas):", e?.message || e);
+    return json({ error: "La IA no respondió. Inténtalo en un rato." }, 502);
+  }
+  const planes = leerPlanes(salida, { ...rato, maximo: prefs.maximo });
+  return planes.length ? json({ planes, restantes }) : json({ error: "La IA no propuso nada que calce." }, 502);
+}
+
 /**
  * {texto} → {frase, restantes}: la IA reescribe lo que el intérprete no entendió como una frase que sí entiende
  * (frase = null si no era un recordatorio ni un comando). No guarda nada: la laptop o el celular ponen la frase en
@@ -619,14 +710,7 @@ async function avisarRevision(env, almacen, ahora, firmas) {
 async function entenderConIa(cuerpo, env, almacen, ahora) {
   const texto = typeof cuerpo?.texto === "string" ? cuerpo.texto.trim().replace(/\s+/g, " ") : "";
   if (!texto || texto.length > MAX_TEXTO_IA) return json({ error: "Texto inválido" }, 400);
-  if (!env.AI && !env.IA_FALSA) {
-    return json({ error: "La IA no está activada en tu servidor: corre «npm run configurar»." }, 503);
-  }
-  const hoy = isoDia(ahora);
-  const uso = await almacen.leerAjuste("ia_uso");
-  const usadas = uso?.dia === hoy && Number.isInteger(uso.n) ? uso.n : 0;
-  if (usadas >= LIMITE_IA_DIA) return json({ error: "Hoy ya le pregunté mucho a la IA. Mañana vuelve a estar." }, 429);
-  await almacen.guardarAjuste("ia_uso", { dia: hoy, n: usadas + 1 });       // cuenta aunque falle: es un intento
+  const restantes = await gastarPedidoIa(env, almacen, ahora);
   let salida;
   try {
     salida = env.IA_FALSA ? respuestaFalsa(env.IA_FALSA, texto)
@@ -635,9 +719,10 @@ async function entenderConIa(cuerpo, env, almacen, ahora) {
     console.error("IA:", e?.message || e);
     return json({ error: "La IA no respondió. Inténtalo en un rato." }, 502);
   }
-  const frase = limpiarRespuesta(salida);
-  if (frase && frase.toLowerCase() === texto.toLowerCase()) return json({ frase: null, restantes: LIMITE_IA_DIA - usadas - 1 });
-  return json({ frase, restantes: LIMITE_IA_DIA - usadas - 1 });
+  let frase = limpiarRespuesta(salida);
+  if (frase && esPrivado(interpretar(texto, ahora).titulo) && !esPrivado(interpretar(frase, ahora).titulo)) frase = `sorpresa: ${frase}`;   // v3.29.3
+  if (frase && frase.toLowerCase() === texto.toLowerCase()) return json({ frase: null, restantes });
+  return json({ frase, restantes });
 }
 
 // ------------------------------------------------------------ hábitos (v3.28)
@@ -651,6 +736,7 @@ const MINUTOS_GRACIA_HABITO = 5;     // si la laptop ya te lo preguntó (estabas
 async function avisarHabitos(env, almacen, ahora, firmas) {
   const base = await almacen.contexto();
   if (!base?.habitos?.length) return 0;
+  if ((await almacen.leerAjuste("habitos_celular"))?.activo === false) return 0;      // v3.29.1: los apagaste ahí
   const ctx = combinar(base, await almacen.acciones());
   const hoy = isoDia(ahora);
   const propio = await almacen.leerAjuste("habitos_avisados");
@@ -658,7 +744,8 @@ async function avisarHabitos(env, almacen, ahora, firmas) {
   const avisados = new Set([...deHoy, ...(Array.isArray(base.habitos_avisados) ? base.habitos_avisados : [])]);
   const con_id = ctx.habitos.filter((h) => Number.isInteger(h.id));
   const conGracia = sumarMinutos(ahora, -MINUTOS_GRACIA_HABITO);
-  const [h] = avisosPendientes(con_id, ctx.marcas, ahora, avisados)
+  const libre = esDiaLibre(conHora(ahora, 0, 0), ctx.horario, ctx.excepciones);        // v3.29.1
+  const [h] = avisosPendientes(con_id, ctx.marcas, ahora, avisados, undefined, libre)
     .filter((x) => conHora(ahora, ...x.hora.split(":").map(Number)) <= conGracia);
   if (!h) return 0;
   await almacen.guardarAjuste("habitos_avisados", { dia: hoy, claves: [...deHoy, claveAviso(h, ahora)] });  // un intento

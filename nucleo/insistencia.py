@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 
 from nucleo.horario import Bloque, Excepcion, del_dia
+from nucleo.interprete import titulo_visible
 
 PASOS_REAVISO = (10, 30)      # minutos después de la hora de la tarea en que se vuelve a avisar
 LIMITE_REAVISO = 180          # pasadas 3 h ya no se insiste por notificación: la cubre el repaso de pendientes
@@ -144,10 +145,10 @@ def resumen_pendientes(tareas: list, ahora: datetime, momento: str = "noche") ->
     partes = []
     if vencidas:
         partes.append(f"{len(vencidas)} vencida{'s' if len(vencidas) > 1 else ''}: "
-                      f"{_nombres([t.titulo for t in sorted(vencidas, key=lambda t: t.fecha)])}")
+                      f"{_nombres([titulo_visible(t.titulo) for t in sorted(vencidas, key=lambda t: t.fecha)])}")
     if hoy:
         partes.append(f"{len(hoy)} para hoy: "
-                      f"{_nombres([f'{t.titulo} ({t.fecha:%H:%M})' for t in sorted(hoy, key=lambda t: t.fecha)])}")
+                      f"{_nombres([f'{titulo_visible(t.titulo)} ({t.fecha:%H:%M})' for t in sorted(hoy, key=lambda t: t.fecha)])}")
     pregunta = {"manana": "¿Con cuál empiezas?", "tarde": "¿Cuál sacas ahora?",
                 "noche": "¿Cierras alguna antes de dormir o la pasamos a mañana?"}[momento]
     return TITULO_REVISION[momento], " · ".join(partes) + f". {pregunta}"

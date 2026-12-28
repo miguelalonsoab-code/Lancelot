@@ -21,7 +21,7 @@ from datetime import date, datetime, time, timedelta
 
 from nucleo.almacen import Tarea
 from nucleo.habitos import Habito, toca
-from nucleo.interprete import normalizar
+from nucleo.interprete import normalizar, titulo_visible
 
 AREAS = ("estudios", "salud", "trabajo", "personal")
 NOMBRE_AREA = {"estudios": "Estudios", "salud": "Salud", "trabajo": "Trabajo", "personal": "Personal"}
@@ -136,7 +136,7 @@ def avance(meta: Meta, habitos: list[Habito], tareas: list[Tarea], marcas: dict[
 
 def proximo_paso(habitos: list[Habito], tareas: list[Tarea], marcas: dict[int, set[date]], ahora: datetime) -> Paso | None:
     """Lo más cercano: una tarea vencida va primero; un hábito ya marcado hoy cuenta para su próximo día."""
-    pasos = [Paso(t.titulo, t.fecha, "tarea") for t in tareas if t.estado == "pendiente"]
+    pasos = [Paso(titulo_visible(t.titulo), t.fecha, "tarea") for t in tareas if t.estado == "pendiente"]
     for h in habitos:
         hechos = marcas.get(h.id, set())
         for i in range(8):

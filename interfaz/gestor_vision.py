@@ -86,11 +86,11 @@ class GestorVision:
                 m, avance(m, hs, [t for t, _ in ts], marcas, hoy), paso.titulo if paso else "",
                 self._cuando(paso, ahora) if paso else "", str(self.carpeta / m.imagen) if m.imagen else "",
                 [(h.id, h.nombre, describir_racha(racha(h, marcas.get(h.id, set()), hoy))) for h in hs],
-                [(t.id, t.titulo, "" if t.estado == "hecha" else describir_fecha(t.fecha, ahora), t.estado == "hecha")
+                [(t.id, t.visible, "" if t.estado == "hecha" else describir_fecha(t.fecha, ahora), t.estado == "hecha")
                  for t, _ in ts],
                 bool(del_dia) and m.id == del_dia.id, m.activa and m.id == fijada))
         sugeridas = al.ids_sugeridas()
-        libres = [(t.id, t.titulo) for t in al.pendientes()             # las que se repiten nunca quedan «hechas»
+        libres = [(t.id, t.visible) for t in al.pendientes()             # las que se repiten nunca quedan «hechas»
                   if not t.es_evento and not t.repeticion and t.id not in sugeridas][:MAX_TAREAS_MENU]
         self.a.panel.pantalla_vision.mostrar(fichas, [(h.id, h.nombre) for h in habitos.values()], libres,
                                              anio_vision(hoy), avanzaron)

@@ -27,7 +27,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from html import escape
 
-from PySide6.QtCore import QDate, QDateTime, QLocale, QPoint, QSize, Qt, QTime, Signal
+from PySide6.QtCore import QDate, QDateTime, QLocale, QPoint, QSize, Qt, QTime, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QTextCharFormat
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QGridLayout, QCalendarWidget, QComboBox, QDateTimeEdit, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea,
@@ -35,7 +35,10 @@ from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QGridLayout, QCalendarW
                                QTabWidget, QTimeEdit, QToolButton, QVBoxLayout, QWidget)
 
 from config import ATAJO_HABLAR, COLORES, VERSION, HORA_POR_DEFECTO, NOMBRE_ASISTENTE, NOMBRES_MODO
+from interfaz.citas import PantallaCitas
+from interfaz.fechas import PantallaFechas
 from interfaz.grafico import GraficoSemana
+from interfaz.habitos import EditorHabito
 from interfaz.hoy import Avatar, PantallaHoy
 from interfaz.iconos import icono, icono_dos_estados, pixmap
 from interfaz.tema import ZAFIRO, familia
@@ -86,10 +89,17 @@ DESCRIPCION_COMANDO = {
     "vision": "abrir tu visión",
     "meta_dia": "decirte tu meta de hoy",
     "meta_nueva": "agregar la meta «{texto}»",
+    "citas": "planear una cita",
+    "fechas": "abrir tus fechas importantes",
+    "fecha_de": "decirte cuándo es: {texto}",
+    "ideas_de": "mostrarte las ideas de regalo para «{texto}»",
+    "idea_regalo": "guardar una idea de regalo para {texto}: «{destino}»",
     "habitos": "ver cómo van tus hábitos",
     "habito_nuevo": "agregar el hábito «{texto}»",
     "habito_borrar": "borrar el hábito «{texto}»",
     "habito_hecho": "marcar el hábito de «{texto}» como hecho hoy",
+    "habito_ayer": "marcar el hábito de «{texto}» como hecho ayer",
+    "habito_editar": "cambiar un hábito: «{texto}»",
     "agendar_plan": "agendar las sugerencias como tareas",
     "posponer_hasta": "proponerte la sugerencia a las {texto}",
     "olvidar_rechazos": "olvidar lo que rechazaste y volver a sugerirte todo",
@@ -212,8 +222,9 @@ QScrollBar::sub-page:vertical {{ background: none; height: 0; }}
 
 
 SECCIONES = [("Hoy", "casa"), ("Tareas", "lista"), ("Calendario", "calendario"), ("Horario", "reloj"),
-             ("Estudio", "libro"), ("Visión", "montana"), ("Perfil", "usuario")]                 # v3.27: la barra lateral, en este orden
-INDICE = {"Tareas": 0, "Estudio": 1, "Horario": 2, "Perfil": 3, "Calendario": 4, "Hoy": 5, "Visión": 6}   # pestañas por dentro
+             ("Estudio", "libro"), ("Visión", "montana"), ("Fechas", "regalo"), ("Perfil", "usuario")]                 # v3.27: la barra lateral, en este orden
+INDICE = {"Tareas": 0, "Estudio": 1, "Horario": 2, "Perfil": 3, "Calendario": 4, "Hoy": 5, "Visión": 6, "Fechas": 7,
+          "Citas": 8}                                          # pestañas por dentro
 
 
 def _con_desplazamiento(pagina: QWidget) -> QScrollArea:
@@ -268,6 +279,7 @@ class Panel(QWidget):
     eliminar_pedido = Signal(int)
     editar_pedido = Signal(int, str, datetime, object, str, object, object)  # id + lo mismo
     comando_pedido = Signal(object)                   # Comando
+    citas_pedidas = Signal()                # v3.29.3
     ia_pedida = Signal(str)                           # v3.28.2: texto que el intérprete no entendió
     hablar_pedido = Signal()                          # botón: escuchar una orden ahora
     reprogramar_pedido = Signal(int, datetime)        # id, nueva fecha (atajos de ↻)
@@ -284,7 +296,8 @@ class Panel(QWidget):
     bloque_traslado_pedido = Signal(int, int, int)    # v3.25: id del bloque, minutos de ida, minutos de vuelta
     actividad_agregar_pedido = Signal(str)            # "gimnasio 1 hora 3 veces por semana en la tarde"
     actividad_borrar_pedido = Signal(int)
-    habito_marcar_pedido = Signal(int)                # v3.28: el círculo de hoy (marca o desmarca)
+    habito_marcar_pedido = Signal(int, str)           # v3.28: el círculo de un día (marca o desmarca)
+    habito_editar_pedido = Signal(int, dict)          # v3.29.1: id, {nombre, dias, hora, en_libres}
     habito_agregar_pedido = Signal(str)               # "lavarme los dientes todos los días a las 6"
     habito_borrar_pedido = Signal(int)
     actividad_hecha_pedido = Signal(int)              # ✓ hoy (v3.15): marca o desmarca
@@ -511,6 +524,7 @@ class Panel(QWidget):
             "meta": self.campo_meta.value(), "rutina": self.campo_rutina.value(),
             "descanso_trabajo": self.campo_descanso_trabajo.value(), "descanso_clase": self.campo_descanso_clase.value()}))
         formulario = QFormLayout()
+        formulario.setRowWrapPolicy(QFormLayout.WrapLongRows)       # v3.29.1: en la ventana angosta se salía de la pantalla
         formulario.addRow("Me despierto", self.campo_despertar)
         formulario.addRow("Me duermo", self.campo_dormir)
         formulario.addRow("Meta de estudio", self.campo_meta)
@@ -545,6 +559,8 @@ class Panel(QWidget):
         fila_habito.addWidget(b_habito)
         self.capa_habitos = QVBoxLayout()
         self.capa_habitos.setSpacing(0)
+        self.editor_habito: EditorHabito | None = None      # v3.29.1: abierto en lugar de su fila
+        self._habitos = []
         capa_perfil.addWidget(QLabel("HÁBITOS", objectName="seccion"))
         capa_perfil.addLayout(fila_habito)
         capa_perfil.addLayout(self.capa_habitos)
@@ -632,6 +648,7 @@ class Panel(QWidget):
         self.pantalla_hoy.completar.connect(self.completar_pedido.emit)
         self.pantalla_hoy.marcar_habito.connect(self.habito_marcar_pedido.emit)
         self.pantalla_hoy.nuevo_habito.connect(self.escribir_nuevo_habito)
+        self.pantalla_hoy.editar_habito.connect(self.editar_habito)
         self.pantalla_hoy.reprogramar.connect(self._abrir_menu_reprogramar)
         self.pantalla_hoy.ver_tareas.connect(lambda: self.pestanas.setCurrentIndex(INDICE["Tareas"]))
         self.pestanas.addTab(self.pantalla_hoy, "Hoy")
@@ -639,6 +656,13 @@ class Panel(QWidget):
         self.pantalla_vision = PantallaVision()
         self.pantalla_hoy.ver_meta.connect(self.ver_vision)
         self.pestanas.addTab(self.pantalla_vision, "Visión")
+        self.pantalla_fechas = PantallaFechas()                                       # v3.29.2
+        self.pestanas.addTab(self.pantalla_fechas, "Fechas")
+        self.pantalla_hoy.ver_fechas.connect(self.ver_fechas)
+        self.pantalla_citas = PantallaCitas()                                         # v3.29.3: se entra desde Fechas
+        self.pestanas.addTab(self.pantalla_citas, "Citas")
+        self.pantalla_fechas.ver_citas.connect(self.ver_citas)
+        self.pantalla_citas.volver.connect(self.ver_fechas)
         self.pestanas.tabBar().hide()
         self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
 
@@ -681,11 +705,11 @@ class Panel(QWidget):
         rail = QFrame(objectName="rail")
         rail.setFixedWidth(84)
         capa = QVBoxLayout(rail)
-        capa.setContentsMargins(10, 18, 10, 12)
-        capa.setSpacing(4)
+        capa.setContentsMargins(10, 14, 10, 10)
+        capa.setSpacing(2)
         self.avatar = Avatar(40)
         capa.addWidget(self.avatar, 0, Qt.AlignHCenter)
-        capa.addSpacing(14)
+        capa.addSpacing(8)
         self.grupo_secciones = QButtonGroup(self)
         self.grupo_secciones.setExclusive(True)
         self.botones_seccion: dict[int, QToolButton] = {}
@@ -694,7 +718,7 @@ class Panel(QWidget):
             b.setIcon(icono_dos_estados(dibujo, ZAFIRO["tinta_suave"], ZAFIRO["tinta"], 20))
             b.setIconSize(QSize(20, 20))
             b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-            b.setFixedSize(64, 54)                       # v3.29: 7 secciones entran en el alto mínimo (520)
+            b.setFixedSize(64, 50)                       # v3.29.2: 8 secciones entran en el alto mínimo (520)
             b.setAccessibleName(nombre)
             indice = INDICE[nombre]
             b.clicked.connect(lambda _=False, i=indice: self.pestanas.setCurrentIndex(i))
@@ -915,7 +939,7 @@ class Panel(QWidget):
         if fecha <= datetime.now() and not repeticion:
             self._mostrar_vista("Esa fecha ya pasó. Elige una hora futura.", error=True)
             return
-        anticipacion = self._anticipacion(r.anticipacion, tipo, repeticion)
+        anticipacion = self._anticipacion(r.anticipacion, tipo, repeticion, titulo)
         if tipo != r.tipo:                    # lo corregiste a mano: que Lancelot aprenda
             self.correccion_pedida.emit(titulo, r.tipo, tipo)
         # Duración: la del texto ("de 8 a 10"); si editas sin escribir una nueva, se queda la que tenía
@@ -926,7 +950,7 @@ class Panel(QWidget):
             self.agregar_pedido.emit(titulo, fecha, repeticion, tipo, anticipacion, duracion)
         self._reiniciar_formulario()
 
-    def _anticipacion(self, pedida: str | None, tipo: str, repeticion: str | None) -> str | None:
+    def _anticipacion(self, pedida: str | None, tipo: str, repeticion: str | None, titulo: str = "") -> str | None:
         """
         Con cuántos días avisar antes: lo que escribiste ("avísame 3 días antes") manda; si editas sin
         cambiar el tipo, se conserva la que tenía; si no, la de siempre para ese tipo (evento: 7 y 1 días).
@@ -934,7 +958,7 @@ class Panel(QWidget):
         t = self._tarea_editada
         if not pedida and t is not None and t.tipo == tipo:
             return t.anticipacion
-        return avisos_previos(tipo, repeticion, pedida)
+        return avisos_previos(tipo, repeticion, pedida, titulo)
 
     def _mostrar_vista(self, texto: str, error: bool = False, comando: bool = False,
                        editando: bool = False):
@@ -975,6 +999,19 @@ class Panel(QWidget):
         self.pantalla_vision.ver_lista() if meta is None else self.pantalla_vision.ver_meta(meta)
         self.abrir()
 
+    def ver_fechas(self, persona: str | None = None):
+        """v3.29.2: las fechas importantes; con persona, sus ideas de regalo abiertas."""
+        self.pestanas.setCurrentIndex(INDICE["Fechas"])
+        self.abrir()
+        self.pantalla_fechas.abrir_ideas(persona or None)
+
+    def ver_citas(self):
+        """v3.29.3: planear una cita. En la barra lateral queda marcada «Fechas», que es desde donde se entra."""
+        self.pestanas.setCurrentIndex(INDICE["Citas"])
+        self.botones_seccion[INDICE["Fechas"]].setChecked(True)
+        self.abrir()
+        self.citas_pedidas.emit()                    # la página solo se llena cuando está a la vista
+
     # ------------------------------------------------------------ hábitos (v3.28)
     def escribir_nuevo_habito(self):
         """«+ Nuevo hábito» de Hoy: deja escrito el comando para que solo completes el nombre."""
@@ -994,21 +1031,55 @@ class Panel(QWidget):
     def mostrar_habitos(self, habitos, filas_hoy: list[dict]):
         """Los hábitos en Perfil (con su ×) y en la tarjeta de Hoy."""
         self.pantalla_hoy.mostrar_habitos(filas_hoy)
+        self._habitos = habitos
+        if self.editor_habito:
+            if any(h.id == self.editor_habito.id for h in habitos):
+                return                                     # lo estás editando: el refresco de cada minuto no lo toca
+            self.editor_habito = None
+        self._pintar_habitos()
+
+    def editar_habito(self, id_: int):
+        """v3.29.1: abre el editor en lugar de la fila de ese hábito (desde su lápiz o desde Hoy)."""
+        h = next((x for x in self._habitos if x.id == id_), None)
+        if not h:
+            return
+        self.editor_habito = EditorHabito(h)
+        self.editor_habito.guardar.connect(self.habito_editar_pedido.emit)
+        self.editor_habito.cancelar.connect(self.cerrar_editor_habito)
+        self._pintar_habitos()
+        self.ver_perfil()
+        self.editor_habito.nombre.setFocus()
+        zona = self.pestanas.currentWidget()
+        QTimer.singleShot(0, lambda: self.editor_habito and zona.ensureWidgetVisible(self.editor_habito))
+
+    def cerrar_editor_habito(self):
+        self.editor_habito = None
+        self._pintar_habitos()
+
+    def _pintar_habitos(self):
+        habitos = self._habitos
         while self.capa_habitos.count():
             w = self.capa_habitos.takeAt(0).widget()
             if w:
                 w.hide()
                 w.deleteLater()
         for h in habitos:
+            if self.editor_habito and self.editor_habito.id == h.id:
+                self.capa_habitos.addWidget(self.editor_habito)
+                continue
             fila = QWidget(objectName="fila_habito_perfil")
             capa = QHBoxLayout(fila)
             capa.setContentsMargins(4, 6, 4, 6)
             textos = QVBoxLayout()
             textos.setSpacing(1)
             textos.addWidget(QLabel(h.nombre, objectName="fila_titulo", wordWrap=True))
-            textos.addWidget(QLabel(h.describir().split(" · ", 1)[1] + ("" if h.hora else " · sin aviso"),
-                                    objectName="fila_fecha"))
+            aviso = " · sin aviso" if not h.hora else " · también en días libres" if h.en_libres else ""
+            textos.addWidget(QLabel(h.describir().split(" · ", 1)[1] + aviso, objectName="fila_fecha"))
             capa.addLayout(textos, 1)
+            b_editar = _boton_icono("lapiz", "Editar")
+            b_editar.setAccessibleName(f"Editar el hábito {h.nombre}")
+            b_editar.clicked.connect(lambda _=False, i=h.id: self.editar_habito(i))
+            capa.addWidget(b_editar)
             b_borrar = _boton_icono("x", "Quitar")
             b_borrar.setAccessibleName(f"Quitar el hábito {h.nombre}")
             b_borrar.clicked.connect(lambda _=False, i=h.id: self.habito_borrar_pedido.emit(i))
@@ -1433,7 +1504,7 @@ class Panel(QWidget):
     def _crear_fila(self, t: Tarea, ahora: datetime, vencida: bool = False) -> QWidget:
         fila = QWidget()
         sugerida = t.id in getattr(self, "_sugeridas", ())
-        nombre = QLabel(t.titulo, objectName="fila_titulo", wordWrap=True)
+        nombre = QLabel(t.visible, objectName="fila_titulo", wordWrap=True)
         if sugerida and t.fecha <= ahora:
             detalle = f"era a las {t.fecha:%H:%M} · si no la haces, mañana se quita sola"
         elif vencida:

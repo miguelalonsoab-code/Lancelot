@@ -1,4 +1,4 @@
-# Lancelot — asistente de escritorio · v3.29
+# Lancelot — asistente de escritorio · v3.29.3
 
 Una carita flotante en tu escritorio que te recuerda tus pendientes y te acompaña a estudiar.
 Escribes "mañana 8pm pagar la luz" y a esa hora la cara se pone en alerta,
@@ -9,6 +9,43 @@ te muestra una burbuja y Windows lanza una notificación.
   Anotas tareas escribiendo como en la laptop y te llegan **notificaciones aunque la laptop esté apagada**,
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
+
+## Novedades v3.29.3: citas y sorpresas (laptop y celular)
+- **Planear una cita** (botón en *Fechas*, o «planea una cita»): eliges uno de tus ratos libres de los próximos 14 días y la
+  IA propone **3 planes** con sus horas, un costo aproximado y lo que hay que reservar. Con **Elegir este** se anotan el
+  evento y los preparativos (3 días antes a las 19:00, o antes si falta poco).
+- La primera vez te pregunta qué les gusta, por dónde salen y cuánto gastan. Lo que se pasa del presupuesto o no entra en el
+  rato se descarta, y no repite lo que ya hicieron. Si la cita cae a 3 días o menos de su cumpleaños o aniversario, lo toma en cuenta.
+- **La IA no conoce precios ni horarios de hoy**: confírmalos antes de ir. Recibe gustos, zonas, presupuesto y el rato,
+  **nunca el nombre**. Si no responde o no hay internet, salen planes generales.
+- **Modo sorpresa**: marca «Es sorpresa», o escribe «sorpresa: comprar flores mañana a las 6». En listas, calendario, avisos y
+  voz sale **«Pendiente privado»**; se ve qué es al tocarla (celular) o editarla (laptop). No es una contraseña: tapa el
+  título de una mirada, no protege los datos.
+- **Hace falta `npm run configurar`**: servidor 2.6 y app del celular 1.17.
+
+## Novedades v3.29.2: fechas importantes (laptop y celular)
+- Sección nueva **Fechas** en la laptop, y en el celular «Fechas e ideas» (junto a *Próximos eventos*) o «Fechas
+  importantes» (en el calendario): cumpleaños, aniversarios y otras fechas de cada año, de la más cercana a la más lejana.
+- **Avisan con un mes:** 30, 7 y 1 días antes, y ese día. Los cumpleaños que ya tenías se actualizan solos; los que
+  cambiaste a mano («avísame 3 días antes») se quedan igual.
+- **Años:** si anotas el año de nacimiento (o el año en que empezó), te dice cuántos cumple.
+- **Ideas de regalo** todo el año: «idea de regalo para mamá: una cartera». Marca las que ya regalaste y no las repites.
+  Los avisos, la voz y *Hoy* dicen **cuántas** ideas tienes, nunca cuáles: esa persona puede estar al lado.
+- Comandos: «mis fechas importantes», «¿cuándo es el cumpleaños de mamá?», «ideas de regalo para mamá».
+- En *Hoy*, la tarjeta **Se acerca** muestra las de los próximos 30 días. Ya no salen como pendientes con «Hecho».
+- **Hace falta `npm run configurar`**: servidor 2.5 y app del celular 1.16.
+
+## Novedades v3.29.1: hábitos
+- **Marca un día que se te pasó:** los círculos de los días pasados de la semana ya son botones, en la laptop y en el
+  celular. También por texto o voz: «ayer me lavé los dientes» (los lunes, es la forma de marcar el domingo).
+- **Edita un hábito** sin borrarlo: nombre, días, hora y aviso. Con el lápiz del Perfil, tocando su nombre en *Hoy* o
+  escribiendo «cambia el hábito de leer a las 9 de la noche». Cambiar los días **no rompe la racha**: los de antes siguen
+  valiendo para las semanas pasadas.
+- **Celular:** un hábito recién creado ahí ya se puede marcar, editar y quitar sin esperar a la laptop.
+- **Avisos más considerados:** estudiando no suenan (te esperan hasta que termines, y el celular tampoco suena). En tus
+  días libres tampoco, salvo que marques «También en mis días libres» en ese hábito.
+- **Interruptor** «Avisarme de mis hábitos en el celular» (celular: Tu horario y tu perfil).
+- **Hace falta `npm run configurar`**: servidor 2.4 y app del celular 1.15.
 
 ## Novedades v3.29: visión board (laptop)
 - Sección nueva **Visión**: tus metas del año (hasta 8 activas) en cuatro áreas —Estudios, Salud, Trabajo y Personal—
@@ -593,6 +630,7 @@ nucleo/                  lógica pura, sin interfaz
   interprete.py          texto en español -> título + fecha + repetición + ¿tarea o evento?
   aprendizaje.py         aprende de tus correcciones Tarea/Evento
   horario.py             tu horario fijo ("de lunes a viernes de 9 a 6 trabajo") y tus horas libres
+  importantes.py         cumpleaños y aniversarios: personas, años e ideas de regalo
   vision.py              visión board: áreas, avance, próximo paso y meta del día
   perfil.py              tu perfil: horas de sueño, meta de estudio y actividades
   planificador.py        repeticiones, avisos anticipados de eventos y "ánimo" de la cara
@@ -631,6 +669,10 @@ interfaz/                todo lo visual (PySide6)
   actualizador.py        buscar, descargar (verificando) e instalar versiones nuevas
   sincronizador.py       sincronización con el servidor (y el celular), en segundo plano
   app.py                 director: crea las piezas, tareas, comandos, estado de la cara, menú
+  habitos.py             el editor de un hábito
+  citas.py               planear una cita: gustos, ratos libres, planes y citas anotadas (con gestor_citas.py)
+  fechas.py              fechas importantes: la lista, las ideas de regalo y el formulario
+  gestor_fechas.py       une las fechas con la base de datos, los avisos y los comandos
   vision.py              visión board: tablero, meta, formulario y guía de tres pasos
   gestor_vision.py       une la visión con la base de datos, las fotos y los comandos
   avisos.py              qué muestra la burbuja y en qué orden (tareas primero, mensajes después)

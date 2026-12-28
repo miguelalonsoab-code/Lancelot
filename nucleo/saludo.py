@@ -96,12 +96,12 @@ def armar_saludo(ahora: datetime, pendientes: list[Tarea], racha: int, nombre: s
     if hoy:
         n = len(hoy)
         lineas.append(f"Hoy tienes {n} pendiente{'s' if n > 1 else ''}:")
-        lineas += [f"• {t.fecha:%H:%M} {t.titulo}{' (evento)' if t.es_evento else ''}" for t in hoy[:max_lista]]
+        lineas += [f"• {t.fecha:%H:%M} {t.visible}{' (evento)' if t.es_evento else ''}" for t in hoy[:max_lista]]
         if n > max_lista:
             lineas.append(f"  … y {n - max_lista} más")
         primera = hoy[0]
         frases.append(f"Hoy tienes {_cantidad(n, 'pendiente')}. "
-                      f"{'La primera es' if n > 1 else 'Es'} {primera.titulo}, {hora_hablada(primera.fecha)}.")
+                      f"{'La primera es' if n > 1 else 'Es'} {primera.visible}, {hora_hablada(primera.fecha)}.")
     else:
         lineas.append("Hoy no tienes nada agendado.")
         frases.append("Hoy no tienes nada agendado.")
@@ -112,9 +112,9 @@ def armar_saludo(ahora: datetime, pendientes: list[Tarea], racha: int, nombre: s
     # Eventos de los próximos 7 días (los de hoy ya están en la lista de arriba)
     pronto = [t for t in pendientes if t.es_evento and 1 <= (t.fecha.date() - ahora.date()).days <= 7]
     if pronto:
-        lineas.append("Se acerca: " + ", ".join(f"{t.titulo} ({describir_faltan(t.fecha, ahora)})"
+        lineas.append("Se acerca: " + ", ".join(f"{t.visible} ({describir_faltan(t.fecha, ahora)})"
                                                   for t in pronto[:3]))
-        frases.append("Se acerca " + " y ".join(f"{t.titulo}, {describir_faltan(t.fecha, ahora)}"
+        frases.append("Se acerca " + " y ".join(f"{t.visible}, {describir_faltan(t.fecha, ahora)}"
                                                 for t in pronto[:2]) + ".")
     if libres is not None:
         lineas.append(f"Libre hoy: {describir_libre(libres)}")

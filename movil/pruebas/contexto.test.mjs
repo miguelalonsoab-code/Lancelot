@@ -161,8 +161,23 @@ test("v3.28: combinar suma los hábitos y las marcas del celular al instante", (
     { tipo: "habito", datos: { nombre: "lavarme los dientes", dias: [0], hora: null } },  // duplicado: no se suma
   ]);
   assert.deepEqual(c.habitos.map((h) => [h.nombre, h.id, Boolean(h.pendiente)]),
-    [["Lavarme los dientes", 1, false], ["Leer", null, true]]);
+    [["Lavarme los dientes", 1, false], ["Leer", "n:leer", true]]);
   assert.deepEqual(c.marcas, { 1: ["2026-12-17"], 2: ["2026-12-17"] });
   assert.deepEqual(laptop.marcas, { 1: ["2026-12-16"] }, "no toca el contexto original");
   assert.deepEqual(combinar({}).habitos, []);
+});
+
+test("v3.29.1: un hábito recién creado aquí ya se puede marcar, editar y quitar", () => {
+  const nuevo = { tipo: "habito", datos: { nombre: "Leer", dias: [0, 1, 2, 3, 4, 5, 6], hora: null, creado: "2026-12-17" } };
+  const marca = { tipo: "marca_habito", datos: { habito: "leer", dia: "2026-12-17", hecho: true } };
+  const editar = { tipo: "editar_habito", datos: { habito: "Leer", cambios: { nombre: "Leer 20 min", hora: "21:00" }, dia: "2026-12-17" } };
+  const c = combinar({}, [nuevo, marca, editar]);
+  assert.deepEqual(c.habitos.map((h) => [h.nombre, h.hora, h.pendiente]), [["Leer 20 min", "21:00", true]]);
+  assert.deepEqual(c.marcas[c.habitos[0].id], ["2026-12-17"]);
+  assert.deepEqual(combinar({}, [nuevo, { tipo: "quitar_habito", datos: { habito: "Leer" } }]).habitos, []);
+  // la laptop ya le dio su id, pero la marca todavía espera: cae en el hábito correcto
+  const laptop = { habitos: [{ id: 5, ...nuevo.datos }], marcas: {} };
+  assert.deepEqual(combinar(laptop, [nuevo, marca]).marcas, { 5: ["2026-12-17"] });
+  assert.deepEqual(combinar(laptop, [{ tipo: "marca_habito", datos: { habito: "No existe", dia: "2026-12-17" } }]).marcas, {});
+  assert.equal(laptop.habitos[0].nombre, "Leer", "no toca el contexto original");
 });

@@ -14,26 +14,30 @@
 import { Cara } from "./cara.js";
 import { ACCIONES_CELULAR, interpretarComando, parecePregunta } from "./comun/comandos.js";
 import {
-  aTexto, ahoraEn, conHora, DIAS, describirAtraso, describirFaltan, describirFecha, desdeTexto, diasEntre, diaSemana,
+  aTexto, ahoraEn, conHora, ddmm, DIAS, describirAtraso, describirFaltan, describirFecha, desdeTexto, diasEntre, diaSemana,
   hhmm, MESES, soloFecha, sumarDias, sumarMinutos,
 } from "./comun/fechas.js";
-import { avisosPrevios, describirAvisos, describirRango, interpretar as interpretarBase, REPETICIONES, TIPOS }
+import { avisosPrevios, describirAvisos, describirRango, interpretar as interpretarBase, REPETICIONES, TIPOS, tituloVisible }
   from "./comun/interprete.js";
 import { BolsaFrases, REFLEXIONES } from "./comun/frases.js";
 import { CATEGORIAS, ICONO_CATEGORIA, NOMBRE_CATEGORIA, buscarPorNombre, categoriaDe, heredarCategoria, vueltaDe, coincide, describirBloque, describirExcepcion, describirLibre, duracionMinutos, hablarDuracion, interpretarBloque,
-  interpretarExcepcion, isoDia, leerDuracion, lunesDe, minutos } from "./comun/horario.js";
+  deIsoDia, interpretarExcepcion, isoDia, leerDuracion, lunesDe, minutos } from "./comun/horario.js";
 import { opcionesReprogramar } from "./comun/planificador.js";
 import { describirActividad, interpretarActividad, leerHora } from "./comun/perfil.js";
+import { CLASES, buscarFecha, buscarPersona, describirDias as cuantoFalta, describirNumero, ideasPendientes, limpiarPersona, listaFechas, personaDe, claseDe,
+  proximaFecha, resolverNombre, tituloDe } from "./comun/importantes.js";
+import { citaDe, describirPresupuesto, horasDeInicio, momentos, motivo, planesDeBase, tareasDe, titulosDe, yaHicieron } from "./comun/citas.js";
 import { describirPlan } from "./comun/recomendador.js";
 import { pintarCalendario } from "./calendario.js";
 import { icono } from "./iconos.js";
-import { LETRAS, buscarHabito, deHoy, describirHabito, describirRacha, interpretarHabito, racha, semana as semanaHabito }
+import { LETRAS, buscarHabito, deHoy, describirHabito, describirRacha, diasDe, interpretarCambio, interpretarHabito, racha, semana as semanaHabito,
+  sePuedeMarcar, toca }
   from "./comun/habitos.js";
 import { actividadesQueNombra, combinar, esSugerida, hechasEntre, horasLibres, planDelDia } from "./contexto.js";
 
 const ZONA = "America/Lima";
 const NOMBRE = "Miguel";
-const VERSION_APP = "1.14";
+const VERSION_APP = "1.17";
 
 const $ = (id) => document.getElementById(id);
 const ahora = () => ahoraEn(ZONA);
@@ -50,6 +54,7 @@ const estado = {
   // v3.19: lo que sabe la laptop (horario, perfil…) y lo hecho aquí que todavía no llegó allá
   contexto: null,
   acciones: [],
+  avisarHabitos: true,              // v3.29.1: el interruptor de avisos de hábitos (vive en el servidor)
   vista: leer("vista") === "calendario" ? "calendario" : "lista",
   calMes: null,          // primer día del mes que se ve en el calendario
   calModo: leer("calModo") === "semana" ? "semana" : "mes",
@@ -85,7 +90,7 @@ function el(tag, attrs = {}, ...hijos) {
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const esEvento = (t) => t.tipo === "evento";
 // v3.24: sin emoji. En texto corrido, «(evento)»; en las filas, el icono de calendario (ver fila())
-const conIcono = (t) => (esEvento(t) ? `${t.titulo} (evento)` : t.titulo);
+const conIcono = (t) => (esEvento(t) ? `${tituloVisible(t.titulo)} (evento)` : tituloVisible(t.titulo));
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const aInput = (texto) => texto.replace(" ", "T");                 // '2026-10-11 20:00' -> datetime-local
 const deInput = (valor) => (valor ? valor.replace("T", " ").slice(0, 16) : "");
@@ -185,6 +190,7 @@ async function cargarContexto() {
   if (!r) return;
   estado.contexto = r.contexto || null;
   estado.acciones = r.acciones || [];
+  estado.avisarHabitos = r.avisar_habitos !== false;
   pintar();
 }
 
@@ -281,7 +287,8 @@ function pintar() {
   for (const g of grupos) {
     const vacia = g.tipo === "vencidas" && !g.tareas.length;
     const cabeza = el("div", { class: "grupo-cabeza" }, el("h3", {}, g.titulo),
-      g.tipo === "vencidas" && !vacia && el("button", { class: "enlace", onclick: todasAManana }, "Pasar todas a mañana"));
+      g.tipo === "vencidas" && !vacia && el("button", { class: "enlace", onclick: todasAManana }, "Pasar todas a mañana"),
+      g.tipo === "eventos" && el("button", { class: "enlace suave", onclick: () => mostrarFechas() }, "Fechas e ideas"));
     lista.append(el("section", { class: "grupo", "data-tipo": g.tipo, "data-vacio": vacia }, cabeza,
       vacia ? el("p", { class: "nada" }, "Ninguna. Vas al día.") : g.tareas.map((t) => fila(t, g.tipo, now))));
   }
@@ -297,35 +304,41 @@ function habitosDeHoy(now) {
   const x = ctx();
   if (!x.habitos.length) return null;
   const hoy = soloFecha(now), iso = isoDia(hoy);
-  const [hechos, total] = deHoy(x.habitos.filter((h) => h.creado), x.marcas, hoy);
+  const [hechos, total] = deHoy(x.habitos, x.marcas, hoy);
   const filas = x.habitos.map((h) => {
-    if (!h.creado || h.id == null) {
-      return el("div", { class: "habito" }, el("div", { class: "habito-cabeza" }, el("span", { class: "habito-tit" }, h.nombre),
-        el("span", { class: "habito-racha" }, "esperando a la laptop")));
-    }
     const dias = new Set(x.marcas[String(h.id)] || []);            // "AAAA-MM-DD" en que lo marcaste
     const estados = semanaHabito(h, dias, hoy);
-    const hecho = dias.has(iso);
     return el("div", { class: "habito" },
       el("div", { class: "habito-cabeza" }, el("span", { class: "habito-tit" }, h.nombre),
         el("span", { class: "habito-racha" }, describirRacha(racha(h, dias, hoy)))),
-      el("div", { class: "habito-dias" }, estados.map((d, i) => (d.estado === "hoy" || (d.estado === "hecho" && d.dia === iso)
-        ? el("button", { class: "dia-h", "data-estado": d.estado, "aria-pressed": String(hecho),
-          "aria-label": `${h.nombre}: ${hecho ? "hecho hoy, toca para desmarcar" : "marcar como hecho hoy"}`,
-          onclick: () => marcarHabito(h, !hecho) }, LETRAS[i])
-        : el("span", { class: "dia-h", "data-estado": d.estado, "aria-hidden": "true" }, LETRAS[i])))));
+      el("div", { class: "habito-dias" }, estados.map((d, i) => {        // v3.29.1: también los días pasados de la semana
+        const dia = deIsoDia(d.dia), hecho = d.estado === "hecho", cuando = d.dia === iso ? "hoy" : nombreDia(dia);
+        return sePuedeMarcar(h, dia, hoy)
+          ? el("button", { class: "dia-h", "data-estado": d.estado, "aria-pressed": String(hecho),
+            "aria-label": `${h.nombre}, ${cuando}: ${hecho ? "hecho, toca para desmarcar" : "marcar como hecho"}`,
+            onclick: () => marcarHabito(h, !hecho, dia) }, LETRAS[i])
+          : el("span", { class: "dia-h", "data-estado": d.estado, "aria-hidden": "true" }, LETRAS[i]);
+      })));
   });
   return el("section", { class: "grupo habitos", "data-tipo": "habitos" },
     el("div", { class: "grupo-cabeza" }, el("h3", {}, "Hábitos de hoy"), total ? el("span", { class: "habito-cuenta" }, `${hechos} de ${total}`) : null),
     el("div", { class: "habitos-caja" }, filas));
 }
 
-async function marcarHabito(h, hecho = true) {
-  const now = ahora(), hoy = soloFecha(now);
-  if (!(await accion("marca_habito", { id: h.id, dia: isoDia(hoy), hecho }))) return;
-  if (hecho) {
+/** "ayer" o "martes 22" */
+const nombreDia = (dia) => (isoDia(dia) === isoDia(sumarDias(soloFecha(ahora()), -1)) ? "ayer"
+  : `${DIAS[diaSemana(dia)].toLowerCase()} ${dia.getUTCDate()}`);
+/** v3.29.1: el id que le dio la laptop o, si lo creaste aquí y todavía no lo recibió, su nombre. */
+const refHabito = (h) => (Number.isInteger(h.id) ? { id: h.id } : { habito: h.nombre });
+
+async function marcarHabito(h, hecho = true, dia = soloFecha(ahora())) {
+  const hoy = soloFecha(ahora()), esHoy = isoDia(dia) === isoDia(hoy);
+  if (!(await accion("marca_habito", { ...refHabito(h), dia: isoDia(dia), hecho }))) return;
+  if (hecho && !esHoy) {
+    decir(`Anotado: ${h.nombre}, ${nombreDia(dia)} · ${describirRacha(racha(h, new Set(ctx().marcas[String(h.id)] || []), hoy))}.`);
+  } else if (hecho) {
     const x = ctx();
-    const [hechos, total] = deHoy(x.habitos.filter((y) => y.creado), x.marcas, hoy);
+    const [hechos, total] = deHoy(x.habitos, x.marcas, hoy);
     const n = racha(h, new Set(x.marcas[String(h.id)] || []), hoy);
     cara.celebrar();
     decir(total > 1 && hechos === total ? `¡Día completo! Cumpliste tus ${total} hábitos de hoy.`
@@ -341,7 +354,7 @@ async function agregarHabito(texto) {
     decir(`«${h.nombre}» ya está en tus hábitos.`);
     return false;
   }
-  if (!(await accion("habito", h))) return false;
+  if (!(await accion("habito", { ...h, creado: isoDia(soloFecha(ahora())) }))) return false;   // desde hoy, no desde que lo reciba la laptop
   cara.celebrar();
   decir(`Nuevo hábito: ${describirHabito(h)}. ${h.hora ? `Te lo recuerdo a las ${h.hora}.` : "Márcalo aquí cuando lo hagas."}`);
   pintar();
@@ -349,34 +362,322 @@ async function agregarHabito(texto) {
 }
 
 async function quitarHabito(h) {
-  if (h.id == null) return decir("Ese hábito todavía no llegó a la laptop: espera a que sincronice y quítalo.");
-  if (!(await accion("quitar_habito", { id: h.id }))) return null;
+  if (!(await accion("quitar_habito", refHabito(h)))) return null;
   decir(`Quité ${h.nombre} de tus hábitos.`);
   pintar();
   if (hojaAbierta) mostrarMisCosas();
   return null;
 }
 
+/** v3.29.1: guarda solo lo que cambió. Las marcas y la racha quedan como estaban. */
+async function editarHabito(h, cambios) {
+  const igual = { nombre: h.nombre, dias: String(diasDe(h)), hora: h.hora ?? null, en_libres: Boolean(h.en_libres) };
+  const nuevos = Object.fromEntries(Object.entries(cambios).filter(([k, v]) => (k === "dias" ? String(v) : v) !== igual[k]));
+  if (!Object.keys(nuevos).length) { decir("No cambiaste nada."); return false; }
+  if (nuevos.nombre && ctx().habitos.some((y) => y.id !== h.id && normalizarSimple(y.nombre) === normalizarSimple(nuevos.nombre))) {
+    decir(`Ya tienes otro hábito que se llama «${nuevos.nombre}».`);
+    return false;
+  }
+  if (!(await accion("editar_habito", { ...refHabito(h), cambios: nuevos, dia: isoDia(soloFecha(ahora())) }))) return false;
+  decir(`Cambiado: ${describirHabito({ ...h, ...nuevos })}.`);
+  pintar();
+  return true;
+}
+
+/** v3.29.1: la hoja para editar un hábito: nombre, días, hora y si también avisa en tus días libres. */
+function mostrarEditorHabito(h) {
+  const nombre = el("input", { type: "text", maxlength: 60, value: h.nombre, "aria-label": "Nombre del hábito" });
+  const elegidos = new Set(diasDe(h));
+  const dias = LETRAS.map((letra, i) => el("button", { type: "button", class: "dia-h", "data-estado": elegidos.has(i) ? "hecho" : "falta",
+    "aria-pressed": String(elegidos.has(i)), "aria-label": DIAS[i].toLowerCase(), onclick: (e) => {
+      if (!elegidos.delete(i)) elegidos.add(i);
+      e.currentTarget.dataset.estado = elegidos.has(i) ? "hecho" : "falta";
+      e.currentTarget.setAttribute("aria-pressed", String(elegidos.has(i)));
+    } }, letra));
+  const hora = el("input", { type: "time", value: h.hora || "", "aria-label": "Hora del aviso" });
+  const libres = el("input", { type: "checkbox", checked: Boolean(h.en_libres) });
+  const error = el("p", { class: "sub error", role: "alert", hidden: true });
+  const fallo = (texto) => { error.textContent = texto; error.hidden = false; };
+  abrirHoja("Editar hábito",
+    el("label", { class: "campo-h" }, "Nombre", nombre),
+    el("div", { class: "campo-h" }, "Qué días", el("div", { class: "habito-dias" }, dias)),
+    el("label", { class: "campo-h" }, "Recordármelo a las", hora),
+    el("p", { class: "sub" }, "Déjala vacía para no recibir aviso."),
+    el("label", { class: "casilla-h" }, libres, "Avisarme también en mis días libres"),
+    error,
+    el("div", { class: "fila" },
+      el("button", { class: "b-secundario", onclick: mostrarMisCosas }, "Volver"),
+      el("button", { class: "b-principal", onclick: async () => {
+        const n = nombre.value.trim().replace(/\s+/g, " ");
+        if (n.length < 3) return fallo("Escribe el nombre del hábito.");
+        if (!elegidos.size) return fallo("Elige al menos un día.");
+        const cambios = { nombre: n, dias: [...elegidos].sort((a, b) => a - b), hora: hora.value || null, en_libres: libres.checked };
+        return (await editarHabito(h, cambios)) && mostrarMisCosas();
+      } }, "Guardar")));
+}
+
+/** v3.29.1: prende o apaga los avisos de hábitos en el celular (la laptop sigue avisando igual). */
+async function cambiarAvisosHabitos(activo) {
+  const r = await intentar(() => api("/api/habitos/avisos", { metodo: "POST", cuerpo: { activo } }));
+  if (r) {
+    estado.avisarHabitos = r.activo;
+    decir(r.activo ? "Te aviso de tus hábitos en el celular." : "No te aviso más de tus hábitos en el celular. Los sigues viendo y marcando aquí.");
+  }
+  if (hojaAbierta) mostrarMisCosas();
+}
+
 async function comandoHabito(c) {
   const x = ctx();
   if (!x.conocido) return decir(SIN_CONTEXTO);
   if (c.accion === "habito_nuevo") return agregarHabito(c.original || c.texto || "");
-  const conId = x.habitos.filter((h) => h.id != null);
   if (c.accion === "habitos") {
     if (!x.habitos.length) return decir("Todavía no tienes hábitos. Prueba: «nuevo hábito: lavarme los dientes a las 6».");
     const hoy = isoDia(soloFecha(ahora()));
     return decir(x.habitos.map((h) => `${(x.marcas[String(h.id)] || []).includes(hoy) ? "✓" : "○"} ${h.nombre}`).join("\n"));
   }
-  const h = buscarHabito(c.texto || "", conId);
+  if (c.accion === "habito_editar") {                // v3.29.1: «cambia el hábito de leer a las 9 de la noche»
+    const r = interpretarCambio(c.texto || "", x.habitos);
+    if (typeof r === "string") return decir(r);
+    return Object.keys(r.cambios).length ? editarHabito(r.habito, r.cambios) : mostrarEditorHabito(r.habito);
+  }
+  const h = buscarHabito(c.texto || "", x.habitos);
   if (c.accion === "habito_hecho" && !h && actividadesQueNombra(x, c.texto || "").length) {
     return comandoDelHorario({ ...c, accion: "actividad_hecha" }, ahora());   // «ya hice yoga»: era una actividad
   }
   if (!h) {
-    return decir(`«${c.texto}» no es uno de tus hábitos${conId.length ? ` (${conId.map((y) => y.nombre).join(", ")})` : ""}. ` +
+    return decir(`«${c.texto}» no es uno de tus hábitos${x.habitos.length ? ` (${x.habitos.map((y) => y.nombre).join(", ")})` : ""}. ` +
       "Si era una tarea, escríbela sin «ya».");
   }
   if (c.accion === "habito_borrar") return quitarHabito(h);
+  if (c.accion === "habito_ayer") {
+    const ayer = sumarDias(soloFecha(ahora()), -1);
+    return toca(h, ayer) ? marcarHabito(h, true, ayer) : decir(`Ayer no te tocaba ${h.nombre.toLowerCase()}.`);
+  }
   return marcarHabito(h, true);
+}
+
+// ------------------------------------------------------------ fechas importantes (v3.29.2)
+/** Tus eventos anuales, del más cercano al más lejano, con su persona. */
+const misFechas = () => listaFechas(estado.tareas.filter((t) => esEvento(t) && t.repeticion === "anual")
+  .map((t) => [t.id, tituloVisible(t.titulo), desdeTexto(t.fecha)]), ctx().personas, ahora());
+const nombresConocidos = () => [...ctx().personas.map((p) => p.nombre), ...misFechas().map((f) => f.persona).filter(Boolean)];
+const diaLargo = (iso) => { const f = deIsoDia(iso); return `${DIAS[diaSemana(f)]} ${f.getUTCDate()} de ${MESES[f.getUTCMonth()]}`; };
+const describirFechaImportante = (f) => [cuantoFalta(f.dias), diaLargo(f.fecha), describirNumero(f.clase, f.numero)].filter(Boolean).join(" · ");
+
+async function comandoFechas(c) {
+  if (c.accion === "fechas") return mostrarFechas();
+  if (c.accion === "fecha_de") {
+    const f = buscarFecha(c.texto, misFechas());
+    return decir(f ? `${f.titulo}: ${describirFechaImportante(f)}.`
+      : `No tengo esa fecha. Anótala así: «${tituloDe(claseDe(c.texto), personaDe(c.texto) || "mamá").toLowerCase()} el 5 de marzo».`);
+  }
+  const nombre = resolverNombre(c.texto, nombresConocidos());
+  if (c.accion === "ideas_de") return mostrarFechas(nombre);
+  if (!(await accion("persona", { nombre, op: "idea", texto: c.destino }))) return null;
+  cara.celebrar();
+  const n = ideasPendientes(buscarPersona(nombre, ctx().personas)).length;
+  return decir(`Idea para ${nombre} guardada (${plural(n, "idea", "ideas")}).` +
+    (misFechas().some((f) => f.persona === nombre) ? "" : " Todavía no sé su cumpleaños: anótalo en «mis fechas importantes»."));
+}
+
+/** Un cambio sobre una persona (idea, regalada, año…): se ve al instante y la laptop lo guarda. */
+async function cambiarPersona(datos) {
+  if (await accion("persona", datos)) mostrarFechas(datos.nombre);
+}
+
+function ideasDe(nombre) {
+  const p = buscarPersona(nombre, ctx().personas), anio = ahora().getUTCFullYear();
+  const campo = el("input", { type: "text", maxlength: 120, placeholder: `Una idea para ${nombre}`, "aria-label": `Idea de regalo para ${nombre}`, enterkeyhint: "done" });
+  const anotar = () => campo.value.trim() && cambiarPersona({ nombre, op: "idea", texto: campo.value.trim() });
+  campo.addEventListener("keydown", (e) => { if (e.key === "Enter") anotar(); });
+  return el("div", { class: "ideas" },
+    (p?.ideas ?? []).map((i) => el("div", { class: "idea", "data-dada": Boolean(i.dada) },
+      el("button", { class: "idea-ok", "aria-pressed": String(Boolean(i.dada)), "aria-label": i.dada ? `${i.texto}: ya se lo regalaste, toca para deshacer` : `Marcar «${i.texto}» como regalado`,
+        onclick: () => cambiarPersona({ nombre, op: "dada", texto: i.texto, anio: i.dada ? null : anio }) }, i.dada ? icono("check", 14) : null),
+      el("span", {}, i.texto, i.dada && el("small", {}, ` · regalado en ${i.dada}`)),
+      el("button", { class: "b-mini quitar", "aria-label": `Borrar la idea ${i.texto}`, onclick: () => cambiarPersona({ nombre, op: "quitar", texto: i.texto }) }, icono("x", 16)))),
+    el("div", { class: "idea-nueva" }, campo, el("button", { class: "b-secundario", onclick: anotar }, "Anotar")));
+}
+
+/** La hoja «Fechas importantes». abierta: la persona cuyas ideas se ven (las demás solo dicen cuántas hay). */
+function mostrarFechas(abierta = null) {
+  const fechas = misFechas(), x = ctx();
+  const sinFecha = x.personas.filter((p) => !fechas.some((f) => f.persona === p.nombre));
+  if (abierta && !fechas.some((f) => f.persona === abierta) && !sinFecha.some((p) => p.nombre === abierta)) sinFecha.push({ nombre: abierta, ideas: [] });
+  let yaAbierta = false;                              // con cumpleaños y aniversario, las ideas salen una sola vez
+  const cabeza = (persona, titulo, detalle, n) => {
+    const ver = persona && abierta === persona && !yaAbierta;
+    if (ver) yaAbierta = true;
+    return el("div", { class: "fecha-imp" },
+      el("div", { class: "fecha-cab" },
+        el("span", {}, el("span", { class: "mi-tit" }, titulo), el("span", { class: "mi-det" }, detalle)),
+        persona && el("button", { class: "ideas-boton", "aria-expanded": String(Boolean(ver)), onclick: () => mostrarFechas(ver ? null : persona) },
+          icono("regalo", 16), ver ? "Ocultar" : n ? plural(n, "idea", "ideas") : "Ideas")),
+      ver && ideasDe(persona));
+  };
+  const nombre = el("input", { type: "text", maxlength: 40, placeholder: "Mamá", "aria-label": "De quién", autocomplete: "off" });
+  const clase = el("select", { "aria-label": "Qué fecha es" }, Object.entries(CLASES).map(([k, t]) => el("option", { value: k }, t)));
+  const dia = el("input", { type: "number", min: 1, max: 31, inputmode: "numeric", placeholder: "5", "aria-label": "Día" });
+  const mes = el("select", { "aria-label": "Mes" }, MESES.map((m, i) => el("option", { value: i + 1 }, capital(m))));
+  const anio = el("input", { type: "number", min: 1900, max: 2100, inputmode: "numeric", placeholder: "1970", "aria-label": "Año, opcional" });
+  const error = el("p", { class: "sub error", role: "alert", hidden: true });
+  const fallo = (texto) => { error.textContent = texto; error.hidden = false; };
+  clase.addEventListener("change", () => { nombre.placeholder = clase.value === "otra" ? "Renovar el DNI" : clase.value === "cumple" ? "Mamá" : "Con quién (opcional)"; });
+  const guardar = async () => {
+    const quien = clase.value === "otra" ? limpiarPersona(nombre.value) : resolverNombre(nombre.value, nombresConocidos());
+    if (!quien && clase.value !== "aniversario") return fallo(clase.value === "otra" ? "Escribe qué fecha es." : "Escribe de quién es.");
+    const f = proximaFecha(Number(dia.value), Number(mes.value), ahora());
+    if (!f) return fallo("Ese día no existe. Revisa el día y el mes.");
+    const y = Number(anio.value) || null, titulo = tituloDe(clase.value, quien);
+    if (y && (y < 1900 || y > ahora().getUTCFullYear())) return fallo("Revisa el año.");
+    const ya = fechas.find((z) => z.clase === clase.value && normalizarSimple(z.clase === "otra" ? z.titulo : z.persona) === normalizarSimple(quien));
+    if (ya) {                                         // la fecha ya estaba: si escribiste el año, se guarda eso
+      if (!y || !quien || ya.clase === "otra") return fallo(`«${ya.titulo}» ya está en tu lista.`);
+      return cambiarPersona({ nombre: quien, op: "anio", clase: ya.clase, anio: y });
+    }
+    const r = await intentar(() => api("/api/tareas", { metodo: "POST", cuerpo: { titulo, fecha: aTexto(conHora(f, 9, 0)), repeticion: "anual",
+      tipo: "evento", anticipacion: avisosPrevios("evento", "anual", null, titulo), duracion: null } }));
+    if (!r) return null;
+    estado.tareas.push(r.tarea);
+    if (y && quien && clase.value !== "otra") await accion("persona", { nombre: quien, op: "anio", clase: clase.value, anio: y });
+    cara.celebrar();
+    decir(`Anotado: ${titulo}, ${diaLargo(isoDia(f))}. ${capital(describirAvisos(r.tarea.anticipacion))} y ese día.`);
+    pintar();
+    return mostrarFechas();
+  };
+  abrirHoja("Fechas importantes",
+    el("button", { class: "b-secundario b-citas", onclick: () => mostrarCitas() }, icono("corazon", 16), "Planear una cita"),
+    fechas.length ? fechas.map((f) => cabeza(f.persona, f.titulo, describirFechaImportante(f), f.ideas))
+      : el("p", { class: "sub" }, "Anota cumpleaños y aniversarios: te aviso con un mes, una semana y un día."),
+    sinFecha.map((p) => cabeza(p.nombre, p.nombre, "todavía sin fecha", ideasPendientes(p).length)),
+    el("h3", { class: "mi-sec" }, "agregar una fecha"),
+    el("div", { class: "fila" }, clase, nombre),
+    el("div", { class: "perfil-campos fecha-campos" }, el("label", {}, "Día", dia), el("label", {}, "Mes", mes), el("label", {}, "Año (si lo sabes)", anio)),
+    error,
+    el("div", { class: "fila" }, el("button", { class: "b-principal", onclick: guardar }, "Agregar")),
+    el("p", { class: "sub" }, "Para cambiar o borrar una fecha, tócala en «Próximos eventos»."));
+}
+
+// ------------------------------------------------------------ citas y sorpresas (v3.29.3)
+const DIAS_CITAS = 14;       // hasta cuándo se buscan ratos libres
+const ratosLibres = () => momentos(Array.from({ length: DIAS_CITAS }, (_, i) => horasLibres(ctx(), estado.tareas, sumarDias(soloFecha(ahora()), i), ahora(), 180)).flat());
+/** El evento pendiente de esa cita, aunque lo hayas movido de día. */
+function eventoDe(cita) {
+  const suyos = estado.tareas.filter((t) => esEvento(t) && t.titulo === titulosDe(cita)[0]);
+  return suyos.find((t) => t.fecha === cita.inicio) || suyos[0];
+}
+
+/** Cada plan o cita: título, costo, pasos y lo que hay que dejar listo. */
+const detalleCita = (c) => [
+  el("div", { class: "cita-cab" }, el("span", { class: "mi-tit" }, c.titulo), el("span", { class: "cita-costo" }, `≈ S/ ${c.costo}`)),
+  ...c.pasos.map((p) => el("div", { class: "cita-paso" }, el("time", {}, p.slice(0, 5)), el("span", {}, p.slice(6)))),
+  c.antes.length ? el("p", { class: "mi-det" }, `Antes: ${c.antes.join(" · ")}`) : null];
+
+function formularioCitas(prefs) {
+  const campo = (clave, nombre, ejemplo, extra = {}) => {
+    const v = prefs[clave];
+    return [clave, nombre, el("input", { type: "text", maxlength: 300, autocomplete: "off", placeholder: ejemplo, value: Array.isArray(v) ? v.join(", ") : v ?? "", ...extra })];
+  };
+  const numero = { inputmode: "numeric", maxlength: 4 };
+  const campos = [campo("con", "Con quién", "Ana", { maxlength: 40 }), campo("gustos", "Qué les gusta", "museos, comer rico, caminar"),
+    campo("zonas", "Por dónde salen", "Barranco, San Isidro"), campo("ya", "Última salida", "para no repetirla"),
+    campo("minimo", "Mínimo (S/)", "80", numero), campo("maximo", "Máximo (S/)", "200", numero)];
+  const etiqueta = ([, nombre, e]) => el("label", {}, nombre, e);
+  return [el("div", { class: "citas-form" }, campos.slice(0, 4).map(etiqueta)), el("div", { class: "citas-form dos" }, campos.slice(4).map(etiqueta)),
+    el("p", { class: "sub" }, "Separa con comas. El presupuesto es para los dos. La IA recibe todo menos el nombre."),
+    el("div", { class: "fila" }, el("button", { class: "b-principal", onclick: async () => {
+      const datos = Object.fromEntries(campos.map(([clave, , e]) => [clave, e.value]));
+      if (await accion("cita", { op: "prefs", prefs: datos })) mostrarCitas();
+    } }, "Guardar"))];
+}
+
+/** La hoja «Citas». ver: { editar, planes, dia, deIa, sorpresa, rato, hora, reveladas } */
+function mostrarCitas(ver = {}) {
+  const { prefs, lista } = ctx().citas;
+  if (ver.editar || !(prefs.gustos.length || prefs.zonas.length || prefs.maximo)) return abrirHoja("Lo que les gusta", formularioCitas(prefs));
+  const ratos = ratosLibres();
+  const cual = el("select", { "aria-label": "Qué día, según tus horas libres" }, ratos.map((r, i) => {
+    const f = desdeTexto(r.desde);
+    return el("option", { value: i, selected: r.hasta === ver.rato }, `${capital(DIAS[diaSemana(f)].slice(0, 3))} ${ddmm(f)} · ${r.desde.slice(11)}–${r.hasta.slice(11)}`);
+  }));
+  const hora = el("select", { "aria-label": "Desde qué hora" });
+  const segunRato = (elegida) => {
+    const r = ratos[Number(cual.value)];
+    if (r) hora.replaceChildren(...horasDeInicio(r).map((h) => el("option", { value: h, selected: h === (elegida || r.inicio.slice(11)) }, `Desde ${h}`)));
+  };
+  cual.addEventListener("change", () => segunRato());
+  segunRato(ratos[Number(cual.value)]?.hasta === ver.rato ? ver.hora : null);
+  const sorpresa = el("input", { type: "checkbox", checked: Boolean(ver.sorpresa) });
+  const aviso = el("p", { class: "sub", role: "status" }, ver.planes ? (ver.deIa ? "La IA no conoce los precios ni los horarios de hoy: confírmalos antes de ir."
+    : "No pude preguntarle a la IA, así que estos son planes generales. Confirma precios y horarios antes de ir.") : "Una sorpresa sale como «Pendiente privado» en tus listas y avisos.");
+  const proponer = el("button", { class: "b-principal", onclick: async () => {
+    const r = ratos[Number(cual.value)], dia = r.desde.slice(0, 10), desde = `${dia} ${hora.value}`;
+    proponer.disabled = true;
+    aviso.textContent = "Buscando planes para ese rato. Puede tardar unos segundos.";
+    const { con, ya: _ya, ...sinNombre } = prefs;                    // el nombre no sale de aquí
+    let planes = null;
+    try {
+      ({ planes } = await api("/api/citas", { metodo: "POST", cuerpo: { desde, hasta: r.hasta, prefs: sinNombre, ya: yaHicieron(ctx().citas), motivo: motivo(misFechas(), con, dia) } }));
+    } catch { /* sin internet o sin IA: salen los de base */ }
+    if (!aviso.isConnected) return;                                  // cerraste la hoja mientras tanto
+    mostrarCitas({ planes: planes || planesDeBase(prefs, desdeTexto(desde), desdeTexto(r.hasta)), dia, deIa: Boolean(planes),
+      sorpresa: sorpresa.checked, rato: r.hasta, hora: hora.value });
+  } }, ver.planes ? "Proponer otros 3" : "Proponer 3 planes");
+  const proximas = lista.map((c) => [c, eventoDe(c)]).filter(([, t]) => t).sort(([, a], [, b]) => (a.fecha < b.fecha ? -1 : 1));
+  const reveladas = ver.reveladas || [];
+  abrirHoja("Planear una cita",
+    el("div", { class: "cita-prefs" }, el("p", { class: "sub" }, [prefs.con && `Con ${prefs.con}`, prefs.gustos.join(", "), prefs.zonas.join(", "), describirPresupuesto(prefs)].filter(Boolean).join(" · ")),
+      el("button", { class: "ideas-boton", onclick: () => mostrarCitas({ editar: true }) }, "Cambiar")),
+    ratos.length ? [el("div", { class: "citas-form dos" }, cual, hora),
+      el("label", { class: "cita-sorpresa" }, sorpresa, "Es sorpresa"), aviso, el("div", { class: "fila" }, proponer)]
+      : el("p", { class: "sub" }, "En los próximos días no te queda un rato de 3 horas libre."),
+    (ver.planes || []).map((p) => el("div", { class: "cita" }, detalleCita(p),
+      el("button", { class: "b-secundario", "aria-label": `Elegir ${p.titulo}`, onclick: (e) => { e.currentTarget.disabled = true; elegirCita(citaDe(p, ver.dia, sorpresa.checked)); } }, "Elegir este"))),
+    proximas.length ? el("h3", { class: "mi-sec" }, "citas anotadas") : null,
+    proximas.map(([c, t]) => {
+      const tapada = c.sorpresa && !reveladas.includes(c.inicio);
+      let seguro = false;
+      return el("div", { class: "cita" }, tapada ? el("span", { class: "mi-tit" }, "Cita sorpresa") : detalleCita(c),
+        el("p", { class: "mi-det" }, `${capital(diaLargo(t.fecha.slice(0, 10)))} · ${t.fecha.slice(11)}`),
+        el("div", { class: "cita-botones" },
+          c.sorpresa && el("button", { class: "ideas-boton", onclick: () => mostrarCitas({ ...ver, reveladas: tapada ? [...reveladas, c.inicio] : reveladas.filter((x) => x !== c.inicio) }) }, tapada ? "Ver" : "Ocultar"),
+          el("button", { class: "ideas-boton", onclick: (e) => {
+            if (seguro) return quitarCita(c, t);
+            seguro = true;
+            e.currentTarget.textContent = "Toca otra vez para quitarla con sus preparativos";
+            return null;
+          } }, "Quitar")));
+    }));
+  return null;
+}
+
+/** Anota el evento y los preparativos, y recuerda la cita para no proponerla otra vez. */
+async function elegirCita(cita) {
+  if (cita.inicio <= aTexto(ahora())) { decir("Esa hora ya pasó. Pide planes para otro rato."); return cerrarHoja(); }
+  const nuevas = tareasDe(cita, ahora());
+  for (const t of nuevas) {
+    const r = await intentar(() => api("/api/tareas", { metodo: "POST", cuerpo: { ...t, repeticion: null } }));
+    if (!r) return recargar();                                       // intentar() ya dijo qué pasó
+    estado.tareas.push(r.tarea);
+  }
+  await accion("cita", { op: "agregar", cita });
+  cerrarHoja();
+  cara.celebrar();
+  const n = nuevas.length - 1;
+  decir(`${cita.sorpresa ? "Sorpresa anotada" : "Cita anotada"}: ${capital(diaLargo(cita.inicio.slice(0, 10)))} a las ${cita.inicio.slice(11)}` +
+    `${n ? `, con ${plural(n, "preparativo", "preparativos")} antes` : ""}.${cita.sorpresa ? " En tus listas sale «Pendiente privado»; tócala para ver qué es." : ""}`);
+  return recargar();
+}
+
+async function quitarCita(cita, evento) {
+  const previas = titulosDe(cita).slice(1);
+  for (const t of [evento, ...estado.tareas.filter((x) => previas.includes(x.titulo))]) {
+    if (!(await intentar(() => api(`/api/tareas/${t.id}`, { metodo: "DELETE" })))) return recargar();
+  }
+  await accion("cita", { op: "quitar", inicio: cita.inicio });
+  cerrarHoja();
+  decir("Quité la cita y sus preparativos.");
+  return recargar();
 }
 
 function fila(t, tipo, now) {
@@ -393,9 +694,9 @@ function fila(t, tipo, now) {
   const nodo = el("div", { class: "tarea", "data-id": t.id, "data-evento": esEvento(t) },
     el("span", { class: "hora" }, hhmm(f)),
     el("button", { class: "que", onclick: () => opcionesDeTarea(t) },
-      el("span", { class: "titulo" }, sugerida ? icono("bombilla", 16) : null, esEvento(t) ? icono("calendario", 16) : null, t.titulo),
+      el("span", { class: "titulo" }, sugerida ? icono("bombilla", 16) : null, esEvento(t) ? icono("calendario", 16) : null, tituloVisible(t.titulo)),
       detalle && el("span", { class: "detalle" }, detalle)),
-    el("button", { class: "hecho", "aria-label": `Marcar «${t.titulo}» como hecha`, onclick: () => completar(t, nodo) }));
+    el("button", { class: "hecho", "aria-label": `Marcar «${tituloVisible(t.titulo)}» como hecha`, onclick: () => completar(t, nodo) }));
   return nodo;
 }
 
@@ -427,7 +728,7 @@ function resumen(now, conSaludo = false) {
   if (hoy.length) {
     const p = hoy[0];
     partes.push(`Hoy te ${hoy.length === 1 ? "queda" : "quedan"} ${plural(hoy.length, "tarea", "tareas")}. ` +
-      `La próxima: ${p.titulo}, a las ${hhmm(desdeTexto(p.fecha))}.`);
+      `La próxima: ${tituloVisible(p.titulo)}, a las ${hhmm(desdeTexto(p.fecha))}.`);
   } else {
     partes.push("No tienes nada más para hoy.");
   }
@@ -436,7 +737,7 @@ function resumen(now, conSaludo = false) {
   const pronto = estado.tareas.filter((t) => esEvento(t) && t.fecha > limite &&
     diasEntre(now, desdeTexto(t.fecha)) >= 1 && diasEntre(now, desdeTexto(t.fecha)) <= 7);
   if (pronto.length) {
-    partes.push(`Se acerca: ${pronto.slice(0, 2).map((t) => `${t.titulo} (${describirFaltan(desdeTexto(t.fecha), now)})`).join(" y ")}.`);
+    partes.push(`Se acerca: ${pronto.slice(0, 2).map((t) => `${tituloVisible(t.titulo)} (${describirFaltan(desdeTexto(t.fecha), now)})`).join(" y ")}.`);
   }
   return partes.join(" ");
 }
@@ -449,8 +750,8 @@ async function completar(t, nodo) {
   if (!r) { nodo?.classList.remove("lista-hecha"); recargar(); return; }
   cara.celebrar();
   decir(r.tarea.estado === "pendiente"
-    ? `✓ ${t.titulo}. La próxima vez: ${describirFecha(desdeTexto(r.tarea.fecha), ahora())}.`
-    : `✓ ${t.titulo}. ¡Bien hecho!`);
+    ? `✓ ${tituloVisible(t.titulo)}. La próxima vez: ${describirFecha(desdeTexto(r.tarea.fecha), ahora())}.`
+    : `✓ ${tituloVisible(t.titulo)}. ¡Bien hecho!`);
   nodo?.classList.add("saliendo");
   setTimeout(recargar, 330);
 }
@@ -459,7 +760,7 @@ async function cambiarFecha(t, fecha, mensaje) {
   const r = await intentar(() => api(`/api/tareas/${t.id}/reprogramar`, { metodo: "POST", cuerpo: { fecha } }));
   if (!r) return;
   cerrarHoja();
-  decir(mensaje || `Movida a ${describirFecha(desdeTexto(fecha), ahora())}: ${t.titulo}.`);
+  decir(mensaje || `Movida a ${describirFecha(desdeTexto(fecha), ahora())}: ${tituloVisible(t.titulo)}.`);
   cara.celebrar();
   recargar();
 }
@@ -468,7 +769,7 @@ async function posponer(t, minutos) {
   const r = await intentar(() => api(`/api/tareas/${t.id}/posponer`, { metodo: "POST", cuerpo: { minutos } }));
   if (!r) return;
   cerrarHoja();
-  decir(`Te la recuerdo en ${minutos < 60 ? `${minutos} minutos` : plural(minutos / 60, "hora", "horas")}: ${t.titulo}.`);
+  decir(`Te la recuerdo en ${minutos < 60 ? `${minutos} minutos` : plural(minutos / 60, "hora", "horas")}: ${tituloVisible(t.titulo)}.`);
   recargar();
 }
 
@@ -497,7 +798,7 @@ async function crear(titulo, fecha, repeticion, tipo = "tarea", anticipacion = n
   cara.celebrar();
   const cuando = describirFecha(desdeTexto(r.tarea.fecha), ahora());
   const avisos = anticipacion ? ` Te aviso ${describirAvisos(anticipacion).replace("avisa ", "")} y ese día.` : "";
-  decir(`Anotado${tipo === "evento" ? " el evento" : ""}: ${r.tarea.titulo}, ${cuando}` +
+  decir(`Anotado${tipo === "evento" ? " el evento" : ""}: ${tituloVisible(r.tarea.titulo)}, ${cuando}` +
     `${repeticion ? ` (${REPETICIONES[repeticion].toLowerCase()})` : ""}.${avisos}`);
   await recargar();
   return true;
@@ -595,7 +896,7 @@ async function procesar(texto) {
     const titulo = r.titulo || capital(texto);
     const tipo = r.tipo === "evento" ? "evento" : espera.tipo;
     const repeticion = espera.repeticion || (r.tipo === "evento" ? r.repeticion : null);
-    return crear(titulo, espera.fecha, repeticion, tipo, espera.anticipacion || avisosPrevios(tipo, repeticion, null),
+    return crear(titulo, espera.fecha, repeticion, tipo, espera.anticipacion || avisosPrevios(tipo, repeticion, null, titulo),
       espera.duracion || r.duracion);
   }
   if (espera?.falta === "fecha") {
@@ -603,7 +904,7 @@ async function procesar(texto) {
     if (!r.fecha) { decir("No entendí la fecha. Prueba con «mañana a las 5» o «en 2 horas»."); return false; }
     const repeticion = r.repeticion || espera.repeticion;
     return crear(espera.titulo, aTexto(r.fecha), repeticion, espera.tipo,
-      espera.anticipacion || avisosPrevios(espera.tipo, repeticion, null), r.duracion || espera.duracion);
+      espera.anticipacion || avisosPrevios(espera.tipo, repeticion, null, espera.titulo), r.duracion || espera.duracion);
   }
   const c = interpretarComando(texto);
   if (c) { await comando(c); return true; }
@@ -641,11 +942,13 @@ async function comando(c) {
   if (c.accion === "frase") return decirFrase();
   if (c.accion === "vencidas") {
     const v = vencidasDe(now);
-    return decir(v.length ? `${capital(plural(v.length, "vencida", "vencidas"))}:\n${v.map((t) => t.titulo).join("\n")}`
+    return decir(v.length ? `${capital(plural(v.length, "vencida", "vencidas"))}:\n${v.map((t) => tituloVisible(t.titulo)).join("\n")}`
       : "No tienes tareas vencidas.");
   }
   if (c.accion === "vencidas_manana") return todasAManana();
-  if (["habitos", "habito_nuevo", "habito_borrar", "habito_hecho"].includes(c.accion)) return comandoHabito(c);   // v3.28
+  if (["habitos", "habito_nuevo", "habito_borrar", "habito_hecho", "habito_editar", "habito_ayer"].includes(c.accion)) return comandoHabito(c);   // v3.28
+  if (c.accion === "citas") return mostrarCitas();                                                    // v3.29.3
+  if (["fechas", "fecha_de", "ideas_de", "idea_regalo"].includes(c.accion)) return comandoFechas(c);     // v3.29.2
   if (["sugerir", "agendar_plan", "actividad_hecha", "excepcion", "excepciones", "libre", "horario_ver",
        "actividad", "actividades", "borrar_actividad", "horario_agregar", "horario_borrar", "despertar", "dormir",
        "meta_estudio", "perfil", "categoria", "traslado", "traslado_vuelta"].includes(c.accion)) {
@@ -839,6 +1142,13 @@ function mostrarMisCosas() {
     "aria-label": "Nueva actividad", enterkeyhint: "done" });
   const agregar = async () => { if (campo.value.trim()) { await agregarActividad(campo.value.trim()); mostrarMisCosas(); } };
   campo.addEventListener("keydown", (e) => { if (e.key === "Enter") agregar(); });
+  const filaHabito = (h) => el("div", { class: "mi-fila" },
+    el("span", {}, el("span", { class: "mi-tit" }, h.nombre),
+      el("span", { class: "mi-det" }, [describirHabito(h).split(" · ").slice(1).join(" · "), h.hora ? null : "sin aviso",
+        h.pendiente || h.cambioPendiente ? "esperando a la laptop" : null].filter(Boolean).join(" · "))),
+    el("span", { class: "mi-botones" },
+      el("button", { class: "b-mini", onclick: () => mostrarEditorHabito(h), "aria-label": `Editar el hábito ${h.nombre}` }, icono("lapiz", 18)),
+      el("button", { class: "b-mini quitar", onclick: () => quitarHabito(h), "aria-label": `Quitar el hábito ${h.nombre}` }, icono("x", 18))));
   const filaQuitar = (texto, extra, alQuitar, aria) => el("div", { class: "mi-fila" },
     el("span", {}, el("span", { class: "mi-tit" }, texto), extra && el("span", { class: "mi-det" }, extra)),
     alQuitar && el("button", { class: "b-mini quitar", onclick: alQuitar, "aria-label": aria }, icono("x", 18)));
@@ -914,9 +1224,9 @@ function mostrarMisCosas() {
       () => quitarExcepcion(e), `Quitar ${e.titulo}`))
       : el("p", { class: "sub" }, "Ninguno. Escribe abajo, por ejemplo: «el viernes no trabajo»."),
     el("h3", { class: "mi-sec" }, "hábitos"),
-    x.habitos.length ? x.habitos.map((h) => filaQuitar(h.nombre, h.pendiente ? "esperando a la laptop"
-      : describirHabito(h).split(" · ").slice(1).join(" · ") + (h.hora ? "" : " · sin aviso"),
-      h.pendiente ? null : () => quitarHabito(h), `Quitar el hábito ${h.nombre}`))
+    el("label", { class: "casilla-h" }, el("input", { type: "checkbox", checked: estado.avisarHabitos,
+      onchange: (e) => cambiarAvisosHabitos(e.currentTarget.checked) }), "Avisarme de mis hábitos en el celular"),
+    x.habitos.length ? x.habitos.map(filaHabito)
       : el("p", { class: "sub" }, "Ninguno todavía."),
     el("div", { class: "fila" }, nuevoHabito, el("button", { class: "b-secundario", onclick: agregarH }, "Agregar hábito")),
     el("h3", { class: "mi-sec" }, "actividades"),
@@ -1015,6 +1325,7 @@ function pintarVistaCalendario(now) {
     agendar: (plan, dia) => agendar(plan, dia),
     hecha: (s) => marcarHecha(ctx().actividades.find((a) => a.id === s.actividad_id)),
     misCosas: () => mostrarMisCosas(),
+    fechas: () => mostrarFechas(),
   });
 }
 
@@ -1067,7 +1378,7 @@ function selectorFecha(inicial, alGuardar, textoBoton = "Guardar") {
 
 function pedirFecha(titulo, repeticion, tipo = "tarea", anticipacion = null, duracion = null) {
   estado.espera = { falta: "fecha", titulo, repeticion, tipo, anticipacion, duracion };
-  const anotar = (f) => crear(titulo, f, repeticion, tipo, anticipacion || avisosPrevios(tipo, repeticion, null), duracion);
+  const anotar = (f) => crear(titulo, f, repeticion, tipo, anticipacion || avisosPrevios(tipo, repeticion, null, titulo), duracion);
   decir(`¿Para cuándo «${titulo}»?`);
   const now = ahora();
   const atajos = [["En 1 hora", sumarMinutos(now, 60)]];
@@ -1099,7 +1410,7 @@ function opcionesDeTarea(t) {
       return;
     }
     if (await intentar(() => api(`/api/tareas/${t.id}`, { metodo: "DELETE" }))) {
-      cerrarHoja(); decir(`Eliminada: ${t.titulo}.`); recargar();
+      cerrarHoja(); decir(`Eliminada: ${tituloVisible(t.titulo)}.`); recargar();
     }
   }, { clase: "peligro" });
 
@@ -1127,7 +1438,7 @@ function editar(t) {
   const explicar = () => {
     nota.textContent = tipo.value === "evento"
       ? `Evento: ${describirAvisos(t.tipo === "evento" && t.anticipacion ? t.anticipacion
-        : avisosPrevios("evento", repeticion.value || null, null)) || "solo avisa ese día"} y ese día.`
+        : avisosPrevios("evento", repeticion.value || null, null, titulo.value)) || "solo avisa ese día"} y ese día.`
       : "Tarea: avisa a su hora.";
   };
   tipo.addEventListener("change", explicar);
@@ -1142,11 +1453,11 @@ function editar(t) {
         const datos = { titulo: titulo.value.trim(), fecha: deInput(fecha.value), repeticion: repeticion.value || null };
         if (tipo.value !== (t.tipo || "tarea")) {      // cambió de tarea a evento (o al revés): avisos por defecto
           datos.tipo = tipo.value;
-          datos.anticipacion = avisosPrevios(tipo.value, datos.repeticion, null);
+          datos.anticipacion = avisosPrevios(tipo.value, datos.repeticion, null, datos.titulo);
         }
         if (!datos.titulo) return decir("El título no puede quedar vacío.");
         const r = await intentar(() => api(`/api/tareas/${t.id}`, { metodo: "PATCH", cuerpo: datos }));
-        if (r) { cerrarHoja(); decir(`Guardado: ${datos.titulo}.`); cara.celebrar(); recargar(); }
+        if (r) { cerrarHoja(); decir(`Guardado: ${tituloVisible(datos.titulo)}.`); cara.celebrar(); recargar(); }
       } }, "Guardar")));
 }
 

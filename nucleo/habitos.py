@@ -9,6 +9,8 @@ que las dos den lo mismo.
     semana()            los 7 círculos L M X J V S D de la semana de 'hoy'
     avisos_pendientes() hábitos con hora que hay que recordar ahora
     interpretar_habito() «lavarme los dientes todos los días a las 6» -> Habito
+    editado()           el hábito con sus cambios (v3.29.1), sin que cambiar los días rompa la racha
+    se_puede_marcar()   ¿se puede marcar ese día? hoy y hasta una semana atrás (v3.29.1)
     inferir_escena()    qué animación hace la cara al marcarlo (dientes, desayuno, dormir…)
 
 Por qué un comodín: una racha que se pierde por un solo día malo desmotiva y genera ansiedad (se habló al
@@ -17,7 +19,7 @@ diseñar la v3.26). El comodín se gasta solo, en el primer día sin marcar de c
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 
 from nucleo.horario import DIAS_CORTOS, _leer_dias, describir_dias
@@ -27,6 +29,8 @@ LETRAS = ["L", "M", "X", "J", "V", "S", "D"]
 COMODINES_POR_SEMANA = 1
 VENTANA_AVISO = 60              # el aviso de un hábito vale hasta una hora después de su hora
 MAXIMO_RACHA = 400              # no mira más atrás que esto
+DIAS_ATRAS = 7                  # v3.29.1: hasta cuándo se puede marcar un día que se te pasó
+MAXIMO_ANTES = 20               # cambios de días que se recuerdan por hábito
 
 # raíz (sobre el texto normalizado) -> escena de la cara. La primera que aparece gana.
 ESCENAS = (
@@ -51,6 +55,14 @@ class Habito:
     hora: time | None = None
     creado: date = field(default_factory=date.today)
     id: int | None = None
+    # v3.29.1: los días que tenía antes de cada cambio: ((hasta qué fecha valieron, días), …), del más viejo al más
+    # nuevo. Sin esto, pasar de «lunes a viernes» a «todos los días» llenaría de faltas los fines de semana pasados.
+    antes: tuple[tuple[date, tuple[int, ...]], ...] = ()
+    en_libres: bool = False                          # v3.29.1: ¿avisar también en tus días libres?
+
+    def dias_en(self, dia: date) -> tuple[int, ...]:
+        """Los días de la semana que valían en esa fecha."""
+        return next((dias for hasta, dias in self.antes if dia <= hasta), self.dias)
 
     @property
     def escena(self) -> str:
@@ -73,7 +85,28 @@ def inferir_escena(nombre: str) -> str:
 
 
 def toca(h: Habito, dia: date) -> bool:
-    return dia >= h.creado and dia.weekday() in h.dias
+    return dia >= h.creado and dia.weekday() in h.dias_en(dia)
+
+
+def se_puede_marcar(h: Habito, dia: date, hoy: date) -> bool:
+    """Hoy o un día reciente que tocaba. No el futuro, ni antes de crear el hábito, ni hace más de una semana."""
+    return hoy - timedelta(days=DIAS_ATRAS) <= dia <= hoy and toca(h, dia)
+
+
+def editado(h: Habito, cambios: dict, hoy: date) -> Habito:
+    """
+    El hábito con sus cambios: {nombre?, dias?, hora?, en_libres?} (lo que no viene queda igual). Sus marcas no se
+    tocan. Si cambian los días, los de antes siguen valiendo hasta ayer: la racha que llevabas no se mueve.
+    """
+    nuevo = replace(h, nombre=cambios.get("nombre", h.nombre), hora=cambios.get("hora", h.hora),
+                    en_libres=cambios.get("en_libres", h.en_libres))
+    dias = tuple(sorted(cambios.get("dias", h.dias)))
+    if dias == tuple(sorted(h.dias)):
+        return nuevo
+    antes, ayer = h.antes, hoy - timedelta(days=1)
+    if h.creado <= ayer and not (antes and antes[-1][0] >= ayer):       # dos cambios el mismo día: vale el primero
+        antes = (*antes, (ayer, tuple(sorted(h.dias))))[-MAXIMO_ANTES:]
+    return replace(nuevo, dias=dias, antes=antes)
 
 
 # ------------------------------------------------------------------ rachas
@@ -131,14 +164,17 @@ def de_hoy(habitos: list[Habito], hechos: dict[int, set[date]], dia: date) -> tu
 
 # ------------------------------------------------------------------ avisos
 def avisos_pendientes(habitos: list[Habito], hechos: dict[int, set[date]], ahora: datetime,
-                      avisados: set[str], ventana: int = VENTANA_AVISO) -> list[Habito]:
+                      avisados: set[str], ventana: int = VENTANA_AVISO, dia_libre: bool = False) -> list[Habito]:
     """
     Hábitos con hora que hay que recordar ahora: les toca hoy, su hora ya llegó (hace menos de 'ventana' minutos),
     no los marcaste y no se avisó todavía (avisados = {'<id>:<AAAA-MM-DD>'}).
+    v3.29.1: en un día libre solo suenan los que lo piden (en_libres).
     """
     hoy = ahora.date()
     salida = []
     for h in habitos:
+        if dia_libre and not h.en_libres:
+            continue
         if not h.hora or not toca(h, hoy) or hoy in hechos.get(h.id, set()) or clave_aviso(h, hoy) in avisados:
             continue
         cuando = datetime.combine(hoy, h.hora)
@@ -200,6 +236,28 @@ def interpretar_habito(texto: str) -> Habito | str:
     return Habito(original[:1].upper() + original[1:], tuple(sorted(dias)), hora)
 
 
+_SIN_AVISO = re.compile(r"\bsin (?:aviso|hora|recordatorio|avisarme)s?\b")
+
+
+def interpretar_cambio(texto: str, habitos: list[Habito]) -> tuple[Habito, dict] | str:
+    """
+    v3.29.1. «desayunar a las 6:30», «leer a lunes y miércoles», «tomar agua sin aviso» -> (hábito, cambios).
+    Los cambios quedan vacíos si solo nombró el hábito (la app abre el editor). Texto si no sabe cuál es.
+    """
+    limpio, cambios = normalizar(texto), {}
+    if r := leer_hora(limpio):
+        cambios["hora"], (a, b) = r
+        limpio = limpio[:a] + limpio[b:]
+    elif _SIN_AVISO.search(limpio):
+        cambios["hora"] = None
+        limpio = _SIN_AVISO.sub(" ", limpio)
+    if dias := _leer_dias(limpio):
+        cambios["dias"] = tuple(sorted(dias))
+        limpio = _SOBRA.sub(" ", limpio)
+    h = buscar_habito(limpio, habitos)
+    return (h, cambios) if h else f"No encontré ese hábito: «{texto.strip()}»."
+
+
 def _nombre_original(texto: str, limpio: str) -> str:
     """Recupera las tildes del texto original para las palabras que quedaron (normalizar las quita)."""
     palabras = {normalizar(p): p for p in re.findall(r"[\wáéíóúüñÁÉÍÓÚÜÑ]+", texto)}
@@ -226,5 +284,5 @@ def buscar_habito(texto: str, habitos: list[Habito]) -> Habito | None:
 
 
 __all__ = ["Habito", "LETRAS", "DIAS_CORTOS", "avisos_pendientes", "buscar_habito", "clave_aviso", "de_hoy",
-           "describir_racha", "inferir_escena", "interpretar_habito", "leer_hora", "racha", "semana", "texto_aviso",
-           "toca"]
+           "describir_racha", "editado", "inferir_escena", "interpretar_cambio", "interpretar_habito", "leer_hora",
+           "racha", "se_puede_marcar", "semana", "texto_aviso", "toca"]

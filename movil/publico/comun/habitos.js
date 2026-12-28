@@ -2,6 +2,7 @@
  * Hábitos (v3.28): lo mismo que nucleo/habitos.py de la laptop. tests/casos_interprete.json comprueba que den igual.
  *
  * Un hábito llega en el contexto como { id, nombre, dias: [0..6], hora: "HH:MM" | null, creado: "AAAA-MM-DD" }
+ * (v3.29.1: y a veces antes: [["AAAA-MM-DD", [0..6]], …], los días que tenía antes de cambiarlos, y en_libres),
  * y sus marcas como { "<id>": ["AAAA-MM-DD", …] } (últimos 60 días). Fechas de pared, como en fechas.js.
  */
 import { conHora, diaSemana, sumarDias, sumarMinutos } from "./fechas.js";
@@ -12,6 +13,8 @@ export const LETRAS = ["L", "M", "X", "J", "V", "S", "D"];
 export const COMODINES_POR_SEMANA = 1;
 export const VENTANA_AVISO = 60;
 const MAXIMO_RACHA = 400;
+export const DIAS_ATRAS = 7;
+const MAXIMO_ANTES = 20;
 
 const ESCENAS = [
   ["dientes", ["diente", "cepill"]],
@@ -31,12 +34,29 @@ export function inferirEscena(nombre) {
 }
 
 const creadoDe = (h) => (h.creado ? deIsoDia(h.creado) : null);
-const diasDe = (h) => (Array.isArray(h.dias) && h.dias.length ? h.dias : [0, 1, 2, 3, 4, 5, 6]);
+export const diasDe = (h) => (Array.isArray(h.dias) && h.dias.length ? h.dias : [0, 1, 2, 3, 4, 5, 6]);
+/** Los días de la semana que valían en esa fecha (v3.29.1). */
+const diasEn = (h, dia) => (h.antes || []).find(([hasta]) => isoDia(dia) <= hasta)?.[1] ?? diasDe(h);
 
 /** ¿Ese hábito toca ese día? (dia: fecha de pared a las 00:00) */
 export function toca(h, dia) {
   const c = creadoDe(h);
-  return (!c || dia >= c) && diasDe(h).includes(diaSemana(dia));
+  return (!c || dia >= c) && diasEn(h, dia).includes(diaSemana(dia));
+}
+
+/** Hoy o un día reciente que tocaba (igual que se_puede_marcar() de Python). */
+export const sePuedeMarcar = (h, dia, hoy) => dia <= hoy && dia >= sumarDias(hoy, -DIAS_ATRAS) && toca(h, dia);
+
+/** El hábito con sus cambios {nombre?, dias?, hora?, en_libres?}, sin romper la racha (igual que editado()). */
+export function editado(h, cambios, hoy) {
+  const orden = (ds) => [...ds].sort((a, b) => a - b);
+  const nuevo = { ...h, ...cambios, dias: orden(cambios.dias ?? diasDe(h)) };
+  if (String(nuevo.dias) === String(orden(diasDe(h)))) return nuevo;
+  const antes = h.antes || [], ayer = isoDia(sumarDias(hoy, -1));
+  if ((!h.creado || h.creado <= ayer) && !(antes.length && antes.at(-1)[0] >= ayer)) {
+    nuevo.antes = [...antes, [ayer, orden(diasDe(h))]].slice(-MAXIMO_ANTES);
+  }
+  return nuevo;
 }
 
 export function describirHabito(h) {
@@ -87,9 +107,10 @@ export function deHoy(habitos, marcas, dia) {
 export const claveAviso = (h, dia) => `${h.id}:${isoDia(dia)}`;
 
 /** Hábitos con hora que hay que recordar ahora (igual que avisos_pendientes() de Python). */
-export function avisosPendientes(habitos, marcas, ahora, avisados, ventana = VENTANA_AVISO) {
+export function avisosPendientes(habitos, marcas, ahora, avisados, ventana = VENTANA_AVISO, diaLibre = false) {
   const hoy = conHora(ahora, 0, 0), iso = isoDia(hoy);
   return habitos.filter((h) => {
+    if (diaLibre && !h.en_libres) return false;                  // v3.29.1
     if (!h.hora || !toca(h, hoy) || (marcas[String(h.id)] || []).includes(iso) || avisados.has(claveAviso(h, hoy))) return false;
     const cuando = conHora(hoy, ...hm(h.hora));
     return cuando <= ahora && ahora < sumarMinutos(cuando, ventana);
@@ -135,6 +156,29 @@ export function interpretarHabito(texto) {
   const nombre = (limpio.match(/[a-z0-9ñ]+/g) || []).map((p) => palabras[p] || p).join(" ").trim();
   if (nombre.length < 3) return "Dime qué hábito: por ejemplo «nuevo hábito: lavarme los dientes a las 6».";
   return { nombre: nombre[0].toUpperCase() + nombre.slice(1), dias: [...dias].sort((a, b) => a - b), hora };
+}
+
+const SIN_AVISO = /\bsin (?:aviso|hora|recordatorio|avisarme)s?\b/g;
+
+/** v3.29.1: «desayunar a las 6:30» -> { habito, cambios } o un texto de error (igual que interpretar_cambio()). */
+export function interpretarCambio(texto, habitos) {
+  let limpio = normalizar(texto);
+  const cambios = {};
+  const r = leerHoraHabito(limpio);
+  if (r) {
+    cambios.hora = r.hora;
+    limpio = limpio.slice(0, r.tramo[0]) + limpio.slice(r.tramo[1]);
+  } else if (limpio.search(SIN_AVISO) >= 0) {
+    cambios.hora = null;
+    limpio = limpio.replace(SIN_AVISO, " ");
+  }
+  const dias = leerDias(limpio);
+  if (dias) {
+    cambios.dias = [...dias].sort((a, b) => a - b);
+    limpio = limpio.replace(SOBRA, " ");
+  }
+  const habito = buscarHabito(limpio, habitos);
+  return habito ? { habito, cambios } : `No encontré ese hábito: «${texto.trim()}».`;
 }
 
 /** «ya me lavé los dientes» -> el hábito que nombra (por escena, si no por palabras), o null. */

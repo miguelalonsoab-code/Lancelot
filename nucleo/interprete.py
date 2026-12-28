@@ -76,6 +76,8 @@ _VERBO = re.compile(r"^(?:ir|[a-z]+(?:ar|er|ir)(?:me|te|le|les|lo|la|los|las|se)
 _NO_VERBOS = {"primer", "tercer", "mujer", "ayer", "taller", "lugar", "hogar", "bar", "alquiler", "familiar",
               "militar", "collar", "altar", "mar", "super", "seminar"}
 AVISOS_PREVIOS_POR_DEFECTO = "7,1"        # una semana antes y un día antes (y el mismo día, a su hora)
+AVISOS_FECHA_IMPORTANTE = "30,7,1"           # v3.29.2: cumpleaños y aniversarios
+_FECHA_DE_ALGUIEN = re.compile(r"\b(?:cumpleanos|cumple|aniversario)\b")
 
 # Lo aprendido de tus correcciones Tarea/Evento (ver nucleo/aprendizaje.py). La app lo carga al iniciar
 # con usar_vocabulario(); las pruebas pueden pasar otro a interpretar(..., vocabulario=...).
@@ -108,19 +110,22 @@ class Interpretacion:
     @property
     def avisos(self) -> str | None:
         """Días de anticipación con que se avisa ("7,1"), o None = solo a su hora."""
-        return avisos_previos(self.tipo, self.repeticion, self.anticipacion)
+        return avisos_previos(self.tipo, self.repeticion, self.anticipacion, self.titulo)
 
 
-def avisos_previos(tipo: str, repeticion: str | None, pedida: str | None) -> str | None:
+def avisos_previos(tipo: str, repeticion: str | None, pedida: str | None, titulo: str = "") -> str | None:
     """
     Con cuántos días de anticipación avisar, como texto: "7,1" = una semana antes y un día antes.
     Lo que pediste manda; si no pediste nada, un evento usa el valor por defecto, salvo que se repita
     tan seguido que no tiene sentido (un evento semanal solo avisa un día antes; uno diario, nunca antes).
+    v3.29.2: un cumpleaños o aniversario de cada año avisa también con un mes, para que alcance a buscar el regalo.
     """
     if pedida:
         return pedida
     if tipo != "evento" or repeticion in ("diaria", "laborables"):
         return None
+    if repeticion == "anual" and _FECHA_DE_ALGUIEN.search(normalizar(titulo)):
+        return AVISOS_FECHA_IMPORTANTE
     return "1" if repeticion == "semanal" else AVISOS_PREVIOS_POR_DEFECTO
 
 
@@ -152,6 +157,10 @@ PATRON_DURACION = re.compile(
 
 # "evento: …" al inicio = es un evento, lo diga o no la palabra clave ("evento de la empresa" se queda en el título)
 PATRON_MARCA_EVENTO = re.compile(r"^\s*(?:(?:anota|agrega|apunta|crea|nuevo|un) )?evento(?:\s*:\s*|\s*,\s*|\s+(?!de\b|del\b))")
+# v3.29.3: «sorpresa: comprar flores mañana». El título se guarda con el candado y en pantalla sale «Pendiente privado»
+MARCA_PRIVADA = "🔒 "
+TITULO_PRIVADO = "Pendiente privado"
+PATRON_MARCA_PRIVADA = re.compile(r"^\s*(?:🔒|(?:es )?(?:una? )?(?:sorpresa|privado|secreto)\s*[:,])\s*")
 PATRON_MARCA_TAREA = re.compile(r"^\s*(?:nueva )?tarea\s*:\s*")
 # "avísame 3 días antes", "con una semana de anticipación", "2 semanas antes"
 PATRON_ANTICIPACION = re.compile(
@@ -197,6 +206,15 @@ def normalizar(texto: str) -> str:
     return texto.lower().translate(_SIN_TILDES)
 
 
+def es_privado(titulo: str) -> bool:
+    return titulo.startswith(MARCA_PRIVADA.strip())
+
+
+def titulo_visible(titulo: str) -> str:
+    """Lo que se puede enseñar en avisos, voz y listas: una sorpresa no dice qué es."""
+    return TITULO_PRIVADO if es_privado(titulo) else titulo
+
+
 def interpretar(texto: str, ahora: datetime | None = None, vocabulario: dict | None = None) -> Interpretacion:
     ahora = (ahora or datetime.now()).replace(second=0, microsecond=0)
     t = normalizar(texto)
@@ -225,6 +243,9 @@ def interpretar(texto: str, ahora: datetime | None = None, vocabulario: dict | N
     relativo: timedelta | None = None
     momento = None             # "manana" / "tarde" / "noche" como pista
     hora = None                # (h, m, decidida) -> decidida=False si es ambigua
+
+    if privada := buscar(PATRON_MARCA_PRIVADA):
+        usar(privada)
 
     # 0) ¿Evento o tarea dicho explícito? ¿Con cuánta anticipación avisar? ------
     if m := buscar(PATRON_MARCA_EVENTO):
@@ -315,6 +336,8 @@ def interpretar(texto: str, ahora: datetime | None = None, vocabulario: dict | N
     tipo = tipo or ("evento" if es_evento(titulo, _VOCABULARIO if vocabulario is None else vocabulario) else "tarea")
     if tipo == "evento" and repeticion is None and _PALABRA_ANUAL.search(normalizar(titulo)):
         repeticion = "anual"                        # un cumpleaños vuelve cada año
+    if privada and titulo:
+        titulo = MARCA_PRIVADA + titulo
     return Interpretacion(titulo=titulo, fecha=fecha, repeticion=repeticion, tipo=tipo, anticipacion=anticipacion,
                           duracion=duracion)
 

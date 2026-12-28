@@ -20,6 +20,7 @@ Eventos (v3.10): además de tareas hay EVENTOS (aniversario, examen, viaje…)
 from __future__ import annotations
 
 import re
+import json
 import sqlite3
 import time
 import uuid
@@ -27,6 +28,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time as hora, timedelta
 from pathlib import Path
 
+from nucleo.interprete import titulo_visible
 from nucleo.habitos import Habito
 from nucleo.horario import CATEGORIAS, Bloque, Excepcion, inferir_categoria
 from nucleo.perfil import Actividad, Perfil
@@ -88,6 +90,11 @@ class Tarea:
     @property
     def es_evento(self) -> bool:
         return self.tipo == "evento"
+
+    @property
+    def visible(self) -> str:
+        """v3.29.3: el título que se enseña y se dice en voz alta; el de una sorpresa solo se ve al editarla."""
+        return titulo_visible(self.titulo)
 
 
 class Almacen:
@@ -250,6 +257,9 @@ class Almacen:
             for f in self.con.execute("SELECT id, titulo FROM horario").fetchall():     # los bloques que ya tenías
                 if (categoria := inferir_categoria(f["titulo"])) != "otro":
                     self.con.execute("UPDATE horario SET categoria = ? WHERE id = ?", (categoria, f["id"]))
+        if "antes" not in {f["name"] for f in self.con.execute("PRAGMA table_info(habitos)")}:       # v3.29.1
+            self.con.execute("ALTER TABLE habitos ADD COLUMN antes TEXT NOT NULL DEFAULT '[]'")
+            self.con.execute("ALTER TABLE habitos ADD COLUMN en_libres INTEGER NOT NULL DEFAULT 0")
         self.con.commit()
 
     def _migrar_para_sincronizar(self):
@@ -678,8 +688,18 @@ class Almacen:
 
     def habitos(self) -> list[Habito]:
         return [Habito(f["nombre"], tuple(int(c) for c in f["dias"]) or tuple(range(7)),
-                       hora.fromisoformat(f["hora"]) if f["hora"] else None, date.fromisoformat(f["creado"]), f["id"])
+                       hora.fromisoformat(f["hora"]) if f["hora"] else None, date.fromisoformat(f["creado"]), f["id"],
+                       tuple((date.fromisoformat(h), tuple(ds)) for h, ds in json.loads(f["antes"])), bool(f["en_libres"]))
                 for f in self.con.execute("SELECT * FROM habitos ORDER BY id").fetchall()]
+
+    def guardar_habito(self, h: Habito) -> bool:
+        """v3.29.1: guarda los cambios de un hábito que ya existe. Sus marcas y sus metas quedan como estaban."""
+        cur = self.con.execute(
+            "UPDATE habitos SET nombre = ?, dias = ?, hora = ?, antes = ?, en_libres = ? WHERE id = ?",
+            (h.nombre, "".join(str(d) for d in sorted(h.dias)), f"{h.hora:%H:%M}" if h.hora else None,
+             json.dumps([[hasta.isoformat(), list(dias)] for hasta, dias in h.antes]), int(h.en_libres), h.id))
+        self.con.commit()
+        return cur.rowcount > 0
 
     def borrar_habito(self, id_: int) -> bool:
         cur = self.con.execute("DELETE FROM habitos WHERE id = ?", (id_,))

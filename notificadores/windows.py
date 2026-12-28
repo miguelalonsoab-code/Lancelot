@@ -25,9 +25,9 @@ class NotificadorWindows(Notificador):
 
     def notificar(self, tarea: Tarea) -> None:
         if tarea.es_evento:
-            self.mensaje(f"📅 Hoy · {NOMBRE_ASISTENTE}", f"{tarea.titulo}\n{tarea.fecha:%H:%M}")
+            self.mensaje(f"📅 Hoy · {NOMBRE_ASISTENTE}", f"{tarea.visible}\n{tarea.fecha:%H:%M}")
         else:
-            self.mensaje(f"⏰ {NOMBRE_ASISTENTE}", f"{tarea.titulo}\n{tarea.fecha:%H:%M}")
+            self.mensaje(f"⏰ {NOMBRE_ASISTENTE}", f"{tarea.visible}\n{tarea.fecha:%H:%M}")
 
     def mensaje(self, titulo: str, texto: str) -> None:
         """También lo usa el modo estudio (fin de pomodoro, fin de descanso)."""

@@ -24,7 +24,7 @@ from nucleo.almacen import Tarea
 from nucleo.comandos import Comando, interpretar_comando
 from nucleo.dialogo import DialogoTarea, Paso
 from nucleo.hablado import fecha_hablada, hora_hablada
-from nucleo.interprete import describir_avisos, describir_faltan, describir_fecha, interpretar, normalizar
+from nucleo.interprete import describir_avisos, describir_faltan, describir_fecha, interpretar, normalizar, titulo_visible
 from nucleo.numeros import numeros_a_digitos
 from voz.apps import CatalogoApps
 from voz.atajo import AtajoTeclado
@@ -56,8 +56,8 @@ class NotificadorVoz(Notificador):
     def notificar(self, tarea: Tarea) -> None:
         if HABLAR_RECORDATORIOS:
             saludo = f"{NOMBRE_USUARIO}, " if NOMBRE_USUARIO else ""
-            self.voz.decir(f"{saludo}hoy es: {tarea.titulo}." if tarea.es_evento
-                           else f"{saludo}es hora de: {tarea.titulo}.")
+            self.voz.decir(f"{saludo}hoy es: {tarea.visible}." if tarea.es_evento
+                           else f"{saludo}es hora de: {tarea.visible}.")
 
 
 class ControladorVoz:
@@ -173,12 +173,12 @@ class ControladorVoz:
             if paso.clase == "evento":
                 avisos = describir_avisos(paso.avisos).replace("avisa ", "")
                 extra = f" Te aviso {avisos} y ese día." if avisos else ""
-                self.responder(f"Evento: «{paso.titulo}», {describir_fecha(paso.fecha, ahora)} "
+                self.responder(f"Evento: «{titulo_visible(paso.titulo)}», {describir_fecha(paso.fecha, ahora)} "
                                f"({describir_faltan(paso.fecha, ahora)}).{extra}",
-                               f"Listo, anoté el evento {paso.titulo}, {fecha_hablada(paso.fecha, ahora)}.{extra}")
+                               f"Listo, anoté el evento {titulo_visible(paso.titulo)}, {fecha_hablada(paso.fecha, ahora)}.{extra}")
             else:
-                self.responder(f"Listo: «{paso.titulo}», {describir_fecha(paso.fecha, ahora)}.",
-                               f"Listo. Te aviso {fecha_hablada(paso.fecha, ahora)}: {paso.titulo}.")
+                self.responder(f"Listo: «{titulo_visible(paso.titulo)}», {describir_fecha(paso.fecha, ahora)}.",
+                               f"Listo. Te aviso {fecha_hablada(paso.fecha, ahora)}: {titulo_visible(paso.titulo)}.")
         elif paso.tipo == "cancelar":
             self.responder(paso.texto)
         elif paso.tipo == "rendirse":
@@ -290,8 +290,8 @@ class ControladorVoz:
         vencidas = [t for t in pendientes if t.fecha <= ahora and not t.es_evento]
         if hoy:
             n = len(hoy)
-            lineas = "\n".join(f"• {t.fecha:%H:%M} {t.titulo}" for t in hoy[:6])
-            hablado = "; ".join(f"{t.titulo}, {hora_hablada(t.fecha)}" for t in hoy[:5])
+            lineas = "\n".join(f"• {t.fecha:%H:%M} {t.visible}" for t in hoy[:6])
+            hablado = "; ".join(f"{t.visible}, {hora_hablada(t.fecha)}" for t in hoy[:5])
             texto, voz = f"Hoy tienes {n}:\n{lineas}", f"Hoy tienes {n} pendiente{'s' if n > 1 else ''}: {hablado}."
         else:
             texto = voz = "No tienes nada más para hoy."
@@ -301,8 +301,8 @@ class ControladorVoz:
             voz += f" Además tienes {n} vencida{'s' if n > 1 else ''}."
         pronto = [t for t in pendientes if t.es_evento and 1 <= (t.fecha.date() - ahora.date()).days <= 7]
         if pronto:
-            texto += "\nSe acerca: " + ", ".join(f"{t.titulo} ({describir_faltan(t.fecha, ahora)})" for t in pronto[:3])
-            voz += " Se acerca " + " y ".join(f"{t.titulo}, {describir_faltan(t.fecha, ahora)}" for t in pronto[:2]) + "."
+            texto += "\nSe acerca: " + ", ".join(f"{t.visible} ({describir_faltan(t.fecha, ahora)})" for t in pronto[:3])
+            voz += " Se acerca " + " y ".join(f"{t.visible}, {describir_faltan(t.fecha, ahora)}" for t in pronto[:2]) + "."
         self.responder(texto, voz)
 
     def _decir_vencidas(self):
@@ -311,9 +311,9 @@ class ControladorVoz:
             self.responder("No tienes tareas vencidas.", "No tienes tareas vencidas.")
             return
         n = len(vencidas)
-        lineas = "\n".join(f"• {t.titulo} ({describir_fecha(t.fecha).replace('atrasada · ', '')})"
+        lineas = "\n".join(f"• {t.visible} ({describir_fecha(t.fecha).replace('atrasada · ', '')})"
                            for t in vencidas[:6])
-        hablado = "; ".join(t.titulo for t in vencidas[:5])
+        hablado = "; ".join(t.visible for t in vencidas[:5])
         self.responder(f"Vencidas ({n}):\n{lineas}\nDi «pasa las vencidas a mañana» para moverlas.",
                        f"Tienes {n} vencida{'s' if n > 1 else ''}: {hablado}.")
 

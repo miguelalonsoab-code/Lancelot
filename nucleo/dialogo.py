@@ -68,7 +68,7 @@ class DialogoTarea:
         if falta == "fecha":
             return Paso("preguntar", f"¿Para cuándo te recuerdo «{self.titulo}»?")
         return Paso("crear", titulo=self.titulo, fecha=self.fecha, repeticion=self.repeticion, clase=self.tipo,
-                    avisos=avisos_previos(self.tipo, self.repeticion, self.anticipacion), duracion=self.duracion)
+                    avisos=avisos_previos(self.tipo, self.repeticion, self.anticipacion, self.titulo or ""), duracion=self.duracion)
 
     # ------------------------------------------------------------ respuesta
     def responder(self, texto: str, ahora: datetime | None = None) -> Paso:

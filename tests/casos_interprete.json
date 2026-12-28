@@ -64,7 +64,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -190,9 +190,64 @@
   },
   {
    "ahora": "2026-10-07 06:30",
-   "texto": "pasado mañana a las 5 llamar a Dagi",
-   "titulo": "Llamar a Dagi",
+   "texto": "pasado mañana a las 5 llamar a Luci",
+   "titulo": "Llamar a Luci",
    "fecha": "2026-10-09 17:00",
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-07 06:30",
+   "texto": "sorpresa: comprar flores mañana a las 6",
+   "titulo": "🔒 Comprar flores",
+   "fecha": "2026-10-08 18:00",
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-07 06:30",
+   "texto": "Es una sorpresa: cena el viernes 8pm",
+   "titulo": "🔒 Cena",
+   "fecha": "2026-10-09 20:00",
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-07 06:30",
+   "texto": "🔒 Cita: Museo y café el sábado a las 16:00",
+   "titulo": "🔒 Cita: Museo y café",
+   "fecha": "2026-10-10 16:00",
+   "repeticion": null,
+   "tipo": "evento",
+   "anticipacion": null,
+   "avisos": "7,1",
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-07 06:30",
+   "texto": "privado: ",
+   "titulo": "",
+   "fecha": null,
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-07 06:30",
+   "texto": "comprar sorpresa para mamá mañana",
+   "titulo": "Comprar sorpresa para mamá",
+   "fecha": "2026-10-08 09:00",
    "repeticion": null,
    "tipo": "tarea",
    "anticipacion": null,
@@ -449,7 +504,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -460,7 +515,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -471,7 +526,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -845,7 +900,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -971,9 +1026,64 @@
   },
   {
    "ahora": "2026-10-10 22:15",
-   "texto": "pasado mañana a las 5 llamar a Dagi",
-   "titulo": "Llamar a Dagi",
+   "texto": "pasado mañana a las 5 llamar a Luci",
+   "titulo": "Llamar a Luci",
    "fecha": "2026-10-12 17:00",
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-10 22:15",
+   "texto": "sorpresa: comprar flores mañana a las 6",
+   "titulo": "🔒 Comprar flores",
+   "fecha": "2026-10-11 18:00",
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-10 22:15",
+   "texto": "Es una sorpresa: cena el viernes 8pm",
+   "titulo": "🔒 Cena",
+   "fecha": "2026-10-16 20:00",
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-10 22:15",
+   "texto": "🔒 Cita: Museo y café el sábado a las 16:00",
+   "titulo": "🔒 Cita: Museo y café",
+   "fecha": "2026-10-17 16:00",
+   "repeticion": null,
+   "tipo": "evento",
+   "anticipacion": null,
+   "avisos": "7,1",
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-10 22:15",
+   "texto": "privado: ",
+   "titulo": "",
+   "fecha": null,
+   "repeticion": null,
+   "tipo": "tarea",
+   "anticipacion": null,
+   "avisos": null,
+   "duracion": null
+  },
+  {
+   "ahora": "2026-10-10 22:15",
+   "texto": "comprar sorpresa para mamá mañana",
+   "titulo": "Comprar sorpresa para mamá",
+   "fecha": "2026-10-11 09:00",
    "repeticion": null,
    "tipo": "tarea",
    "anticipacion": null,
@@ -1230,7 +1340,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -1241,7 +1351,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -1252,7 +1362,7 @@
    "repeticion": "anual",
    "tipo": "evento",
    "anticipacion": null,
-   "avisos": "7,1",
+   "avisos": "30,7,1",
    "duracion": null
   },
   {
@@ -1566,6 +1676,214 @@
  ],
  "comandos": [
   {
+   "texto": "planea una cita",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Planea una cita con mi enamorada",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "mis citas",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ideas para una cita",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "¿A dónde salimos?",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "organiza una sorpresa",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "cita con el dentista mañana a las 4",
+   "comando": null
+  },
+  {
+   "texto": "organizar cita con el dentista",
+   "comando": null
+  },
+  {
+   "texto": "planear una cita el sábado",
+   "comando": null
+  },
+  {
+   "texto": "cita",
+   "comando": null
+  },
+  {
+   "texto": "ver citas",
+   "comando": {
+    "accion": "citas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "mis fechas importantes",
+   "comando": {
+    "accion": "fechas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "próximos cumpleaños",
+   "comando": {
+    "accion": "fechas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "¿Qué cumpleaños se acercan?",
+   "comando": {
+    "accion": "fechas",
+    "minutos": null,
+    "texto": null,
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "¿Cuándo es el cumpleaños de mi mamá?",
+   "comando": {
+    "accion": "fecha_de",
+    "minutos": null,
+    "texto": "cumpleanos de mi mama",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "cuánto falta para nuestro aniversario",
+   "comando": {
+    "accion": "fecha_de",
+    "minutos": null,
+    "texto": "aniversario",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Ideas de regalo para Lucía",
+   "comando": {
+    "accion": "ideas_de",
+    "minutos": null,
+    "texto": "Lucía",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "¿Qué le regalo a mamá?",
+   "comando": {
+    "accion": "ideas_de",
+    "minutos": null,
+    "texto": "mamá",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Idea de regalo para Lucía: Cámara instantánea",
+   "comando": {
+    "accion": "idea_regalo",
+    "minutos": null,
+    "texto": "Lucía",
+    "destino": "Cámara instantánea",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "regalo para mi mamá: una cartera",
+   "comando": {
+    "accion": "idea_regalo",
+    "minutos": null,
+    "texto": "mi mamá",
+    "destino": "una cartera",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "idea para papá : Reloj",
+   "comando": {
+    "accion": "idea_regalo",
+    "minutos": null,
+    "texto": "papá",
+    "destino": "Reloj",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "idea de regalo para Sofía audífonos",
+   "comando": {
+    "accion": "idea_regalo",
+    "minutos": null,
+    "texto": "Sofía",
+    "destino": "audífonos",
+    "navegador": null
+   }
+  },
+  {
+   "texto": "regalo para mamá mañana 8:30",
+   "comando": null
+  },
+  {
+   "texto": "cumpleaños de mamá el 5 de marzo",
+   "comando": null
+  },
+  {
+   "texto": "comprar regalo para mamá mañana",
+   "comando": null
+  },
+  {
    "texto": "mis metas",
    "comando": {
     "accion": "vision",
@@ -1695,6 +2013,76 @@
     "accion": "habito_hecho",
     "minutos": null,
     "texto": "desayune",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "cambia el hábito de leer a las 9 de la noche",
+   "comando": {
+    "accion": "habito_editar",
+    "minutos": null,
+    "texto": "leer a las 9 de la noche",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "edita mi hábito desayunar",
+   "comando": {
+    "accion": "habito_editar",
+    "minutos": null,
+    "texto": "desayunar",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ayer me lavé los dientes",
+   "comando": {
+    "accion": "habito_ayer",
+    "minutos": null,
+    "texto": "me lave los dientes",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "Ayer sí desayuné",
+   "comando": {
+    "accion": "habito_ayer",
+    "minutos": null,
+    "texto": "desayune",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "ya me lavé los dientes ayer",
+   "comando": {
+    "accion": "habito_ayer",
+    "minutos": null,
+    "texto": "me lave los dientes",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "marca el hábito de leer ayer",
+   "comando": {
+    "accion": "habito_ayer",
+    "minutos": null,
+    "texto": "leer",
+    "destino": null,
+    "navegador": null
+   }
+  },
+  {
+   "texto": "marca el hábito de leer",
+   "comando": {
+    "accion": "habito_hecho",
+    "minutos": null,
+    "texto": "leer",
     "destino": null,
     "navegador": null
    }
@@ -6609,6 +6997,94 @@
      "no_toca",
      "no_toca"
     ]
+   },
+   {
+    "habito": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-13",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ]
+     ]
+    },
+    "hechos": [
+     "2026-12-07",
+     "2026-12-08",
+     "2026-12-09",
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 8,
+    "semana": [
+     "hecho",
+     "hecho",
+     "hecho",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
+   },
+   {
+    "habito": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hechos": [
+     "2026-12-07",
+     "2026-12-08",
+     "2026-12-09",
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "hoy": "2026-12-17",
+    "racha": 3,
+    "semana": [
+     "hecho",
+     "hecho",
+     "hecho",
+     "hoy",
+     "futuro",
+     "futuro",
+     "futuro"
+    ]
    }
   ],
   "habitos_avisos": [
@@ -7055,6 +7531,3103 @@
     ],
     "hora": "22:30",
     "creado": "2026-12-15"
+   }
+  ],
+  "habitos_editar": [
+   {
+    "habito": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:15",
+     "creado": "2026-12-01"
+    },
+    "cambios": {
+     "dias": [
+      6,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "hoy": "2026-12-17",
+    "resultado": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:15",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-16",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "habito": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:15",
+     "creado": "2026-12-01"
+    },
+    "cambios": {
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": null
+    },
+    "hoy": "2026-12-17",
+    "resultado": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": null,
+     "creado": "2026-12-01"
+    }
+   },
+   {
+    "habito": {
+     "id": 3,
+     "nombre": "Dormir temprano",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "22:30",
+     "creado": "2026-12-15"
+    },
+    "cambios": {
+     "nombre": "Acostarme",
+     "hora": "23:00",
+     "en_libres": true
+    },
+    "hoy": "2026-12-17",
+    "resultado": {
+     "id": 3,
+     "nombre": "Acostarme",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "23:00",
+     "creado": "2026-12-15",
+     "en_libres": true
+    }
+   },
+   {
+    "habito": {
+     "id": 3,
+     "nombre": "Dormir temprano",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "22:30",
+     "creado": "2026-12-15"
+    },
+    "cambios": {
+     "dias": [
+      0
+     ]
+    },
+    "hoy": "2026-12-15",
+    "resultado": {
+     "id": 3,
+     "nombre": "Dormir temprano",
+     "dias": [
+      0
+     ],
+     "hora": "22:30",
+     "creado": "2026-12-15"
+    }
+   },
+   {
+    "habito": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-13",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ]
+     ]
+    },
+    "cambios": {
+     "dias": [
+      5,
+      6
+     ]
+    },
+    "hoy": "2026-12-14",
+    "resultado": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-13",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ]
+     ]
+    }
+   },
+   {
+    "habito": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-13",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ]
+     ]
+    },
+    "cambios": {
+     "dias": [
+      5,
+      6
+     ]
+    },
+    "hoy": "2026-12-17",
+    "resultado": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-13",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ],
+      [
+       "2026-12-16",
+       [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      ]
+     ]
+    }
+   }
+  ],
+  "habitos_marcables": [
+   {
+    "habito": {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    "hoy": "2026-12-17",
+    "resultado": [
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-12",
+     "2026-12-13",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17"
+    ]
+   },
+   {
+    "habito": {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:15",
+     "creado": "2026-12-01"
+    },
+    "hoy": "2026-12-17",
+    "resultado": [
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17"
+    ]
+   },
+   {
+    "habito": {
+     "id": 3,
+     "nombre": "Dormir temprano",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "22:30",
+     "creado": "2026-12-15"
+    },
+    "hoy": "2026-12-17",
+    "resultado": [
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17"
+    ]
+   },
+   {
+    "habito": {
+     "id": 4,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "antes": [
+      [
+       "2026-12-13",
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      ]
+     ]
+    },
+    "hoy": "2026-12-17",
+    "resultado": [
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17"
+    ]
+   }
+  ],
+  "habitos_cambios": [
+   {
+    "texto": "desayunar a las 6:30",
+    "resultado": {
+     "id": 2,
+     "cambios": {
+      "hora": "06:30"
+     }
+    }
+   },
+   {
+    "texto": "dormir temprano a las 11 de la noche",
+    "resultado": {
+     "id": 3,
+     "cambios": {
+      "hora": "23:00"
+     }
+    }
+   },
+   {
+    "texto": "Desayunar de lunes a sábado a las 7",
+    "resultado": {
+     "id": 2,
+     "cambios": {
+      "hora": "07:00",
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     }
+    }
+   },
+   {
+    "texto": "lavarme los dientes sin aviso",
+    "resultado": {
+     "id": 1,
+     "cambios": {
+      "hora": null
+     }
+    }
+   },
+   {
+    "texto": "desayunar",
+    "resultado": {
+     "id": 2,
+     "cambios": {}
+    }
+   },
+   {
+    "texto": "correr a las 6",
+    "resultado": "No encontré ese hábito: «correr a las 6»."
+   },
+   {
+    "texto": "dientes los fines de semana",
+    "resultado": {
+     "id": 1,
+     "cambios": {
+      "dias": [
+       5,
+       6
+      ]
+     }
+    }
+   }
+  ],
+  "habitos_libres": {
+   "habitos": [
+    {
+     "id": 1,
+     "nombre": "Lavarme los dientes",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01"
+    },
+    {
+     "id": 2,
+     "nombre": "Desayunar",
+     "dias": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "hora": "06:00",
+     "creado": "2026-12-01",
+     "en_libres": true
+    }
+   ],
+   "ahora": "2026-12-17 06:10",
+   "resultado": [
+    2
+   ]
+  },
+  "dias_libres": [
+   {
+    "dia": "2026-12-17",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:00",
+      "fin": "17:00",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 0
+     },
+     {
+      "dias": [
+       3
+      ],
+      "inicio": "19:00",
+      "fin": "22:00",
+      "titulo": "Clase de Redes",
+      "traslado": 0
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-12-17",
+      "hasta": "2026-12-20",
+      "filtro": "",
+      "titulo": "Vacaciones"
+     }
+    ],
+    "resultado": true
+   },
+   {
+    "dia": "2026-12-17",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:00",
+      "fin": "17:00",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 0
+     },
+     {
+      "dias": [
+       3
+      ],
+      "inicio": "19:00",
+      "fin": "22:00",
+      "titulo": "Clase de Redes",
+      "traslado": 0
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-12-17",
+      "hasta": "2026-12-20",
+      "filtro": "traba",
+      "titulo": "No trabajo"
+     }
+    ],
+    "resultado": false
+   },
+   {
+    "dia": "2026-12-18",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:00",
+      "fin": "17:00",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 0
+     },
+     {
+      "dias": [
+       3
+      ],
+      "inicio": "19:00",
+      "fin": "22:00",
+      "titulo": "Clase de Redes",
+      "traslado": 0
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-12-17",
+      "hasta": "2026-12-20",
+      "filtro": "traba",
+      "titulo": "No trabajo"
+     }
+    ],
+    "resultado": true
+   },
+   {
+    "dia": "2026-12-19",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:00",
+      "fin": "17:00",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 0
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-12-17",
+      "hasta": "2026-12-20",
+      "filtro": "traba",
+      "titulo": "No trabajo"
+     }
+    ],
+    "resultado": false
+   },
+   {
+    "dia": "2026-12-21",
+    "bloques": [
+     {
+      "dias": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ],
+      "inicio": "08:00",
+      "fin": "17:00",
+      "titulo": "Trabajo en Sanna",
+      "traslado": 0
+     }
+    ],
+    "excepciones": [
+     {
+      "desde": "2026-12-17",
+      "hasta": "2026-12-20",
+      "filtro": "",
+      "titulo": "Vacaciones"
+     }
+    ],
+    "resultado": false
+   },
+   {
+    "dia": "2026-12-20",
+    "bloques": [],
+    "excepciones": [],
+    "resultado": false
+   },
+   {
+    "dia": "2026-12-19",
+    "bloques": [],
+    "excepciones": [
+     {
+      "desde": "2026-12-17",
+      "hasta": "2026-12-20",
+      "filtro": "",
+      "titulo": "Feriado"
+     }
+    ],
+    "resultado": true
+   }
+  ]
+ },
+ "importantes": {
+  "titulos": [
+   {
+    "titulo": "Cumpleaños de Lucía",
+    "clase": "cumple",
+    "persona": "Lucía"
+   },
+   {
+    "titulo": "cumpleaños de mi mamá",
+    "clase": "cumple",
+    "persona": "Mamá"
+   },
+   {
+    "titulo": "Cumple de Tía Rosa",
+    "clase": "cumple",
+    "persona": "Tía Rosa"
+   },
+   {
+    "titulo": "CUMPLEAÑOS PAPÁ",
+    "clase": "cumple",
+    "persona": "PAPÁ"
+   },
+   {
+    "titulo": "Aniversario",
+    "clase": "aniversario",
+    "persona": ""
+   },
+   {
+    "titulo": "aniversario con Lucía",
+    "clase": "aniversario",
+    "persona": "Lucía"
+   },
+   {
+    "titulo": "Aniversario de nuestro primer viaje",
+    "clase": "aniversario",
+    "persona": "Primer viaje"
+   },
+   {
+    "titulo": "Declaración de renta",
+    "clase": "otra",
+    "persona": ""
+   },
+   {
+    "titulo": "Incumplo",
+    "clase": "otra",
+    "persona": ""
+   },
+   {
+    "titulo": "Cumpleaños",
+    "clase": "cumple",
+    "persona": ""
+   },
+   {
+    "titulo": "Cumpleaños de  la abuela .",
+    "clase": "cumple",
+    "persona": "Abuela"
+   }
+  ],
+  "armar": [
+   {
+    "clase": "cumple",
+    "nombre": "mi mamá",
+    "titulo": "Cumpleaños de Mamá"
+   },
+   {
+    "clase": "aniversario",
+    "nombre": "",
+    "titulo": "Aniversario"
+   },
+   {
+    "clase": "aniversario",
+    "nombre": "lucía",
+    "titulo": "Aniversario con Lucía"
+   },
+   {
+    "clase": "otra",
+    "nombre": "Renovar el DNI",
+    "titulo": "Renovar el DNI"
+   }
+  ],
+  "personas": [
+   {
+    "nombre": "Mamá",
+    "ideas": [
+     {
+      "texto": "Cartera",
+      "dada": 2025
+     },
+     {
+      "texto": "Perfume",
+      "dada": null
+     }
+    ],
+    "anios": {
+     "cumple": 1970
+    }
+   },
+   {
+    "nombre": "Lucía",
+    "ideas": [],
+    "anios": {
+     "cumple": 2001,
+     "aniversario": 2023
+    }
+   },
+   {
+    "nombre": "Tía Rosa",
+    "ideas": [
+     {
+      "texto": "Té",
+      "dada": null
+     },
+     {
+      "texto": "Libro",
+      "dada": null
+     }
+    ],
+    "anios": {}
+   }
+  ],
+  "hoy": "2026-12-27",
+  "eventos": [
+   [
+    "a",
+    "Cumpleaños de Lucía",
+    "2027-09-20"
+   ],
+   [
+    "b",
+    "Cumpleaños de mi mamá",
+    "2027-01-15"
+   ],
+   [
+    "c",
+    "Aniversario con Lucía",
+    "2027-01-15"
+   ],
+   [
+    "d",
+    "Renovar el DNI",
+    "2026-12-27"
+   ],
+   [
+    "e",
+    "Cumple de Tía Rosa",
+    "2026-12-28"
+   ],
+   [
+    "f",
+    "Cumpleaños de Lucho",
+    "2027-03-01"
+   ]
+  ],
+  "fechas": [
+   {
+    "id": "d",
+    "titulo": "Renovar el DNI",
+    "clase": "otra",
+    "persona": "",
+    "fecha": "2026-12-27",
+    "dias": 0,
+    "numero": null,
+    "ideas": 0
+   },
+   {
+    "id": "e",
+    "titulo": "Cumple de Tía Rosa",
+    "clase": "cumple",
+    "persona": "Tía Rosa",
+    "fecha": "2026-12-28",
+    "dias": 1,
+    "numero": null,
+    "ideas": 2
+   },
+   {
+    "id": "c",
+    "titulo": "Aniversario con Lucía",
+    "clase": "aniversario",
+    "persona": "Lucía",
+    "fecha": "2027-01-15",
+    "dias": 19,
+    "numero": 4,
+    "ideas": 0
+   },
+   {
+    "id": "b",
+    "titulo": "Cumpleaños de mi mamá",
+    "clase": "cumple",
+    "persona": "Mamá",
+    "fecha": "2027-01-15",
+    "dias": 19,
+    "numero": 57,
+    "ideas": 1
+   },
+   {
+    "id": "f",
+    "titulo": "Cumpleaños de Lucho",
+    "clase": "cumple",
+    "persona": "Lucho",
+    "fecha": "2027-03-01",
+    "dias": 64,
+    "numero": null,
+    "ideas": 0
+   },
+   {
+    "id": "a",
+    "titulo": "Cumpleaños de Lucía",
+    "clase": "cumple",
+    "persona": "Lucía",
+    "fecha": "2027-09-20",
+    "dias": 267,
+    "numero": 26,
+    "ideas": 0
+   }
+  ],
+  "cambios": [
+   {
+    "cambio": {
+     "nombre": "mamá",
+     "op": "idea",
+     "texto": "  una   bufanda "
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       },
+       {
+        "texto": "Una bufanda",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Mama",
+     "op": "idea",
+     "texto": "PERFUME"
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "mi papá",
+     "op": "idea",
+     "texto": "reloj"
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     },
+     {
+      "nombre": "Papá",
+      "ideas": [
+       {
+        "texto": "Reloj",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Mamá",
+     "op": "quitar",
+     "texto": "perfume"
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Mamá",
+     "op": "dada",
+     "texto": "Perfume",
+     "anio": 2026
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": 2026
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Mamá",
+     "op": "dada",
+     "texto": "Cartera",
+     "anio": null
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": null
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Lucía",
+     "op": "anio",
+     "clase": "aniversario",
+     "anio": null
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Sofía",
+     "op": "anio",
+     "clase": "cumple",
+     "anio": 1999
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     },
+     {
+      "nombre": "Sofía",
+      "ideas": [],
+      "anios": {
+       "cumple": 1999
+      }
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Sofía",
+     "op": "quitar",
+     "texto": "nada"
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": " ",
+     "op": "idea",
+     "texto": "x"
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   },
+   {
+    "cambio": {
+     "nombre": "Lucía",
+     "op": "idea",
+     "texto": ""
+    },
+    "resultado": [
+     {
+      "nombre": "Mamá",
+      "ideas": [
+       {
+        "texto": "Cartera",
+        "dada": 2025
+       },
+       {
+        "texto": "Perfume",
+        "dada": null
+       }
+      ],
+      "anios": {
+       "cumple": 1970
+      }
+     },
+     {
+      "nombre": "Lucía",
+      "ideas": [],
+      "anios": {
+       "cumple": 2001,
+       "aniversario": 2023
+      }
+     },
+     {
+      "nombre": "Tía Rosa",
+      "ideas": [
+       {
+        "texto": "Té",
+        "dada": null
+       },
+       {
+        "texto": "Libro",
+        "dada": null
+       }
+      ],
+      "anios": {}
+     }
+    ]
+   }
+  ],
+  "vaciar": {
+   "cambios": [
+    {
+     "nombre": "Tía Rosa",
+     "op": "quitar",
+     "texto": "Té"
+    },
+    {
+     "nombre": "Tía Rosa",
+     "op": "quitar",
+     "texto": "Libro"
+    }
+   ],
+   "resultado": [
+    {
+     "nombre": "Mamá",
+     "ideas": [
+      {
+       "texto": "Cartera",
+       "dada": 2025
+      },
+      {
+       "texto": "Perfume",
+       "dada": null
+      }
+     ],
+     "anios": {
+      "cumple": 1970
+     }
+    },
+    {
+     "nombre": "Lucía",
+     "ideas": [],
+     "anios": {
+      "cumple": 2001,
+      "aniversario": 2023
+     }
+    }
+   ]
+  },
+  "personas_buscar": [
+   {
+    "texto": "mi mamá",
+    "resultado": "Mamá"
+   },
+   {
+    "texto": "MAMA",
+    "resultado": "Mamá"
+   },
+   {
+    "texto": "rosa",
+    "resultado": null
+   },
+   {
+    "texto": "Tía Carmen",
+    "resultado": null
+   },
+   {
+    "texto": "mamá de Lucía",
+    "resultado": null
+   },
+   {
+    "texto": "",
+    "resultado": null
+   },
+   {
+    "texto": "Pedro",
+    "resultado": null
+   }
+  ],
+  "resolver": [
+   {
+    "texto": "rosa",
+    "nombres": [
+     "Tía Rosa",
+     "Mamá"
+    ],
+    "resultado": "Tía Rosa"
+   },
+   {
+    "texto": "mi mama",
+    "nombres": [
+     "Tía Rosa",
+     "Mamá",
+     "Mamá de Lucía"
+    ],
+    "resultado": "Mamá"
+   },
+   {
+    "texto": "tía",
+    "nombres": [
+     "Tía Rosa",
+     "Tía Carmen"
+    ],
+    "resultado": "Tía"
+   },
+   {
+    "texto": "tía Carmen",
+    "nombres": [
+     "Tía Rosa"
+    ],
+    "resultado": "Tía Carmen"
+   },
+   {
+    "texto": "rosa",
+    "nombres": [
+     "Tía Rosa",
+     "Tía Rosa"
+    ],
+    "resultado": "Tía Rosa"
+   },
+   {
+    "texto": "pedro",
+    "nombres": [],
+    "resultado": "Pedro"
+   },
+   {
+    "texto": " ",
+    "nombres": [
+     "Mamá"
+    ],
+    "resultado": ""
+   }
+  ],
+  "fechas_buscar": [
+   {
+    "texto": "cumpleaños de mi mamá",
+    "resultado": "b"
+   },
+   {
+    "texto": "cumple de rosa",
+    "resultado": "e"
+   },
+   {
+    "texto": "aniversario",
+    "resultado": "c"
+   },
+   {
+    "texto": "aniversario con lucía",
+    "resultado": "c"
+   },
+   {
+    "texto": "cumpleaños de Pedro",
+    "resultado": null
+   },
+   {
+    "texto": "cumpleaños",
+    "resultado": "e"
+   }
+  ],
+  "avisos": [
+   {
+    "titulo": "Cumpleaños de mamá",
+    "fecha": "2027-01-15",
+    "dias": 30,
+    "resultado": "Cumple 57. Tienes 1 idea de regalo anotada."
+   },
+   {
+    "titulo": "Cumpleaños de mamá",
+    "fecha": "2027-01-15",
+    "dias": 1,
+    "resultado": "Cumple 57. Tienes 1 idea de regalo anotada."
+   },
+   {
+    "titulo": "Aniversario con Lucía",
+    "fecha": "2027-01-15",
+    "dias": 7,
+    "resultado": "4 años. Todavía no anotaste ideas de regalo."
+   },
+   {
+    "titulo": "Cumpleaños de Tía Rosa",
+    "fecha": "2027-01-15",
+    "dias": 7,
+    "resultado": "Tienes 2 ideas de regalo anotadas."
+   },
+   {
+    "titulo": "Cumpleaños de Lucho",
+    "fecha": "2027-01-15",
+    "dias": 1,
+    "resultado": ""
+   },
+   {
+    "titulo": "Aniversario",
+    "fecha": "2027-01-15",
+    "dias": 7,
+    "resultado": ""
+   },
+   {
+    "titulo": "Examen",
+    "fecha": "2027-01-15",
+    "dias": 7,
+    "resultado": ""
+   }
+  ],
+  "proximas": [
+   {
+    "dia": 5,
+    "mes": 3,
+    "hoy": "2026-12-27",
+    "resultado": "2027-03-05"
+   },
+   {
+    "dia": 27,
+    "mes": 12,
+    "hoy": "2026-12-27",
+    "resultado": "2026-12-27"
+   },
+   {
+    "dia": 26,
+    "mes": 12,
+    "hoy": "2026-12-27",
+    "resultado": "2027-12-26"
+   },
+   {
+    "dia": 29,
+    "mes": 2,
+    "hoy": "2026-12-27",
+    "resultado": "2027-02-28"
+   },
+   {
+    "dia": 29,
+    "mes": 2,
+    "hoy": "2027-12-27",
+    "resultado": "2028-02-29"
+   },
+   {
+    "dia": 31,
+    "mes": 4,
+    "hoy": "2026-12-27",
+    "resultado": null
+   },
+   {
+    "dia": 1,
+    "mes": 13,
+    "hoy": "2026-12-27",
+    "resultado": null
+   },
+   {
+    "dia": 0,
+    "mes": 5,
+    "hoy": "2026-12-27",
+    "resultado": null
+   }
+  ],
+  "textos": {
+   "numeros": [
+    [
+     "cumple",
+     26,
+     "cumple 26"
+    ],
+    [
+     "aniversario",
+     1,
+     "1 año"
+    ],
+    [
+     "aniversario",
+     4,
+     "4 años"
+    ],
+    [
+     "cumple",
+     null,
+     ""
+    ]
+   ],
+   "dias": [
+    [
+     0,
+     "hoy"
+    ],
+    [
+     1,
+     "mañana"
+    ],
+    [
+     2,
+     "en 2 días"
+    ],
+    [
+     30,
+     "en 30 días"
+    ]
+   ]
+  }
+ },
+ "citas": {
+  "prefs": [
+   {
+    "entrada": null,
+    "resultado": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": null
+    },
+    "presupuesto": ""
+   },
+   {
+    "entrada": {},
+    "resultado": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": null
+    },
+    "presupuesto": ""
+   },
+   {
+    "entrada": {
+     "con": "  Lucía ",
+     "gustos": "museos, Comer rico ; MUSEOS,\n caminar.",
+     "zonas": [
+      "Barranco",
+      "San Isidro"
+     ],
+     "ya": "Circuito del agua",
+     "minimo": "80",
+     "maximo": "S/ 200"
+    },
+    "resultado": {
+     "con": "Lucía",
+     "gustos": [
+      "museos",
+      "Comer rico",
+      "caminar"
+     ],
+     "zonas": [
+      "Barranco",
+      "San Isidro"
+     ],
+     "ya": [
+      "Circuito del agua"
+     ],
+     "minimo": 80,
+     "maximo": 200
+    },
+    "presupuesto": "S/ 80–200"
+   },
+   {
+    "entrada": {
+     "gustos": "",
+     "minimo": 300,
+     "maximo": 100
+    },
+    "resultado": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": 100,
+     "maximo": 300
+    },
+    "presupuesto": "S/ 100–300"
+   },
+   {
+    "entrada": {
+     "maximo": 0,
+     "minimo": ""
+    },
+    "resultado": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": 0
+    },
+    "presupuesto": "hasta S/ 0"
+   },
+   {
+    "entrada": {
+     "minimo": 50,
+     "gustos": "bailar, cine"
+    },
+    "resultado": {
+     "con": "",
+     "gustos": [
+      "bailar",
+      "cine"
+     ],
+     "zonas": [],
+     "ya": [],
+     "minimo": 50,
+     "maximo": null
+    },
+    "presupuesto": "desde S/ 50"
+   },
+   {
+    "entrada": {
+     "maximo": "99999"
+    },
+    "resultado": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": 5000
+    },
+    "presupuesto": "hasta S/ 5000"
+   }
+  ],
+  "libres": [
+   [
+    "2027-01-02 07:30",
+    "2027-01-02 23:00"
+   ],
+   [
+    "2027-01-03 18:10",
+    "2027-01-03 23:59"
+   ],
+   [
+    "2027-01-04 19:31",
+    "2027-01-04 23:00"
+   ],
+   [
+    "2027-01-05 11:07",
+    "2027-01-05 14:15"
+   ],
+   [
+    "2027-01-06 11:16",
+    "2027-01-06 14:15"
+   ],
+   [
+    "2027-01-07 14:00",
+    "2027-01-07 18:30"
+   ]
+  ],
+  "momentos": [
+   {
+    "desde": "2027-01-02 11:00",
+    "hasta": "2027-01-02 22:30",
+    "inicio": "2027-01-02 16:00"
+   },
+   {
+    "desde": "2027-01-03 18:15",
+    "hasta": "2027-01-03 22:30",
+    "inicio": "2027-01-03 18:15"
+   },
+   {
+    "desde": "2027-01-05 11:15",
+    "hasta": "2027-01-05 14:15",
+    "inicio": "2027-01-05 11:15"
+   },
+   {
+    "desde": "2027-01-07 14:00",
+    "hasta": "2027-01-07 18:30",
+    "inicio": "2027-01-07 14:00"
+   }
+  ],
+  "horas": [
+   [
+    "11:00",
+    "12:00",
+    "13:00",
+    "14:00",
+    "15:00",
+    "16:00",
+    "17:00",
+    "18:00",
+    "19:00"
+   ],
+   [
+    "18:15",
+    "19:00"
+   ],
+   [
+    "11:15"
+   ],
+   [
+    "14:00",
+    "15:00"
+   ]
+  ],
+  "preparar": [
+   {
+    "inicio": "2027-01-10 16:00",
+    "ahora": "2027-01-02 10:00",
+    "resultado": "2027-01-07 19:00"
+   },
+   {
+    "inicio": "2027-01-04 16:00",
+    "ahora": "2027-01-02 10:07",
+    "resultado": "2027-01-02 11:15"
+   },
+   {
+    "inicio": "2027-01-04 16:00",
+    "ahora": "2027-01-02 21:30",
+    "resultado": "2027-01-03 09:00"
+   },
+   {
+    "inicio": "2027-01-02 16:00",
+    "ahora": "2027-01-02 15:30",
+    "resultado": "2027-01-02 15:35"
+   },
+   {
+    "inicio": "2027-01-02 11:00",
+    "ahora": "2027-01-01 23:50",
+    "resultado": "2027-01-02 09:00"
+   },
+   {
+    "inicio": "2027-01-05 19:00",
+    "ahora": "2027-01-02 19:00",
+    "resultado": "2027-01-02 20:00"
+   },
+   {
+    "inicio": "2027-01-02 11:00",
+    "ahora": "2027-01-02 05:10",
+    "resultado": "2027-01-02 09:00"
+   }
+  ],
+  "base": [
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": null
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 40,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en su zona",
+       "18:00 Café y postre cerca"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 160,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "16:00 Caminata corta por su zona",
+       "17:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 180,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "16:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape",
+       "18:30 Algo rico para comer cerca"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": null
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 40,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en su zona"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 160,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "17:00 Caminata corta por su zona",
+       "18:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 180,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "17:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": null
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 40,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en su zona",
+       "18:00 Café y postre cerca"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 160,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "16:00 Caminata corta por su zona",
+       "17:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 180,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "16:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape",
+       "18:30 Algo rico para comer cerca"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": null
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 40,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en su zona"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 160,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "17:00 Caminata corta por su zona",
+       "18:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 180,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "17:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "Lucía",
+     "gustos": [
+      "museos",
+      "Comer rico",
+      "caminar"
+     ],
+     "zonas": [
+      "Barranco",
+      "San Isidro"
+     ],
+     "ya": [
+      "Circuito del agua"
+     ],
+     "minimo": 80,
+     "maximo": 200
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 100,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en Barranco",
+       "18:00 Café y postre cerca"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 180,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "16:00 Caminata corta por San Isidro",
+       "17:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Paseo y picnic",
+      "costo": 90,
+      "antes": [
+       "Comprar cosas para el picnic"
+      ],
+      "pasos": [
+       "16:00 Picnic en un parque de Barranco",
+       "18:00 Un helado y una caminata"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "Lucía",
+     "gustos": [
+      "museos",
+      "Comer rico",
+      "caminar"
+     ],
+     "zonas": [
+      "Barranco",
+      "San Isidro"
+     ],
+     "ya": [
+      "Circuito del agua"
+     ],
+     "minimo": 80,
+     "maximo": 200
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 100,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en Barranco"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 180,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "17:00 Caminata corta por San Isidro",
+       "18:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Paseo y picnic",
+      "costo": 90,
+      "antes": [
+       "Comprar cosas para el picnic"
+      ],
+      "pasos": [
+       "17:00 Picnic en un parque de Barranco"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": 100,
+     "maximo": 300
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 140,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en su zona",
+       "18:00 Café y postre cerca"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 260,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "16:00 Caminata corta por su zona",
+       "17:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 280,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "16:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape",
+       "18:30 Algo rico para comer cerca"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": 100,
+     "maximo": 300
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 140,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en su zona"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 260,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "17:00 Caminata corta por su zona",
+       "18:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 280,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "17:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": 0
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 0,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en su zona",
+       "18:00 Café y postre cerca"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 0,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "16:00 Caminata corta por su zona",
+       "17:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 0,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "16:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape",
+       "18:30 Algo rico para comer cerca"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": 0
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 0,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en su zona"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 0,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "17:00 Caminata corta por su zona",
+       "18:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 0,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "17:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [
+      "bailar",
+      "cine"
+     ],
+     "zonas": [],
+     "ya": [],
+     "minimo": 50,
+     "maximo": null
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 190,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "16:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape",
+       "18:30 Algo rico para comer cerca"
+      ]
+     },
+     {
+      "titulo": "Función y cena",
+      "costo": 130,
+      "antes": [
+       "Comprar las entradas"
+      ],
+      "pasos": [
+       "16:00 Cine o teatro en su zona",
+       "18:30 Cena corta para conversar de la función"
+      ]
+     },
+     {
+      "titulo": "Museo y café",
+      "costo": 80,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en su zona",
+       "18:00 Café y postre cerca"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [
+      "bailar",
+      "cine"
+     ],
+     "zonas": [],
+     "ya": [],
+     "minimo": 50,
+     "maximo": null
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 190,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "17:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape"
+      ]
+     },
+     {
+      "titulo": "Función y cena",
+      "costo": 130,
+      "antes": [
+       "Comprar las entradas"
+      ],
+      "pasos": [
+       "17:00 Cine o teatro en su zona"
+      ]
+     },
+     {
+      "titulo": "Museo y café",
+      "costo": 80,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en su zona"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": 5000
+    },
+    "inicio": "2027-01-02 16:00",
+    "hasta": "2027-01-02 22:30",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 1000,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "16:00 Un museo o galería en su zona",
+       "18:00 Café y postre cerca"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 4000,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "16:00 Caminata corta por su zona",
+       "17:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 4500,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "16:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape",
+       "18:30 Algo rico para comer cerca"
+      ]
+     }
+    ]
+   },
+   {
+    "prefs": {
+     "con": "",
+     "gustos": [],
+     "zonas": [],
+     "ya": [],
+     "minimo": null,
+     "maximo": 5000
+    },
+    "inicio": "2027-01-02 17:00",
+    "hasta": "2027-01-02 19:00",
+    "resultado": [
+     {
+      "titulo": "Museo y café",
+      "costo": 1000,
+      "antes": [
+       "Revisar el horario del museo"
+      ],
+      "pasos": [
+       "17:00 Un museo o galería en su zona"
+      ]
+     },
+     {
+      "titulo": "Cena en un lugar nuevo",
+      "costo": 4000,
+      "antes": [
+       "Reservar mesa"
+      ],
+      "pasos": [
+       "17:00 Caminata corta por su zona",
+       "18:30 Cena en un restaurante que no conozcan"
+      ]
+     },
+     {
+      "titulo": "Algo para hacer juntos",
+      "costo": 4500,
+      "antes": [
+       "Reservar el taller"
+      ],
+      "pasos": [
+       "17:00 Un taller para dos (cerámica, cocina o pintura) o una sala de escape"
+      ]
+     }
+    ]
+   }
+  ],
+  "tareas": [
+   {
+    "cita": {
+     "titulo": "Museo y café",
+     "inicio": "2027-01-09 16:00",
+     "pasos": [
+      "16:00 Museo",
+      "18:30 Café"
+     ],
+     "costo": 90,
+     "antes": [
+      "Comprar entradas"
+     ],
+     "sorpresa": true
+    },
+    "ahora": "2027-01-01 10:00",
+    "titulos": [
+     "🔒 Cita: Museo y café",
+     "🔒 Comprar entradas (cita del 09/01)"
+    ],
+    "resultado": [
+     {
+      "titulo": "🔒 Cita: Museo y café",
+      "fecha": "2027-01-09 16:00",
+      "tipo": "evento",
+      "anticipacion": "1",
+      "duracion": 240
+     },
+     {
+      "titulo": "🔒 Comprar entradas (cita del 09/01)",
+      "fecha": "2027-01-06 19:00",
+      "tipo": "tarea",
+      "duracion": null,
+      "anticipacion": null
+     }
+    ]
+   },
+   {
+    "cita": {
+     "titulo": "Picnic",
+     "inicio": "2027-01-02 16:00",
+     "pasos": [
+      "16:00 Museo",
+      "18:30 Café"
+     ],
+     "costo": 90,
+     "antes": [],
+     "sorpresa": false
+    },
+    "ahora": "2027-01-01 10:00",
+    "titulos": [
+     "Cita: Picnic"
+    ],
+    "resultado": [
+     {
+      "titulo": "Cita: Picnic",
+      "fecha": "2027-01-02 16:00",
+      "tipo": "evento",
+      "anticipacion": "1",
+      "duracion": 240
+     }
+    ]
+   }
+  ],
+  "motivos": [
+   {
+    "con": "Lucía",
+    "dia": "2027-01-08",
+    "resultado": "cumpleaños"
+   },
+   {
+    "con": "lucia",
+    "dia": "2027-01-13",
+    "resultado": "cumpleaños"
+   },
+   {
+    "con": "Lucía",
+    "dia": "2027-01-14",
+    "resultado": ""
+   },
+   {
+    "con": "Lucía",
+    "dia": "2027-02-15",
+    "resultado": "aniversario"
+   },
+   {
+    "con": "",
+    "dia": "2027-02-14",
+    "resultado": ""
+   },
+   {
+    "con": "Lucía",
+    "dia": "2027-03-01",
+    "resultado": ""
+   },
+   {
+    "con": "Lucía",
+    "dia": "2027-04-01",
+    "resultado": ""
+   }
+  ],
+  "fechas": [
+   {
+    "clase": "cumple",
+    "persona": "Lucía",
+    "fecha": "2027-01-10"
+   },
+   {
+    "clase": "aniversario",
+    "persona": "",
+    "fecha": "2027-02-14"
+   },
+   {
+    "clase": "cumple",
+    "persona": "Mamá",
+    "fecha": "2027-03-01"
+   },
+   {
+    "clase": "otra",
+    "persona": "",
+    "fecha": "2027-04-01"
+   }
+  ],
+  "estado": [
+   {
+    "cambio": {
+     "op": "prefs",
+     "prefs": {
+      "con": "  Lucía ",
+      "gustos": "museos, Comer rico ; MUSEOS,\n caminar.",
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": "Circuito del agua",
+      "minimo": "80",
+      "maximo": "S/ 200"
+     }
+    },
+    "resultado": {
+     "prefs": {
+      "con": "Lucía",
+      "gustos": [
+       "museos",
+       "Comer rico",
+       "caminar"
+      ],
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": [
+       "Circuito del agua"
+      ],
+      "minimo": 80,
+      "maximo": 200
+     },
+     "lista": []
+    },
+    "ya": [
+     "Circuito del agua"
+    ]
+   },
+   {
+    "cambio": {
+     "op": "agregar",
+     "cita": {
+      "titulo": "Museo y café",
+      "inicio": "2027-01-09 16:00",
+      "pasos": [
+       "16:00 Museo",
+       "18:30 Café"
+      ],
+      "costo": 90,
+      "antes": [
+       "Comprar entradas"
+      ],
+      "sorpresa": true
+     }
+    },
+    "resultado": {
+     "prefs": {
+      "con": "Lucía",
+      "gustos": [
+       "museos",
+       "Comer rico",
+       "caminar"
+      ],
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": [
+       "Circuito del agua"
+      ],
+      "minimo": 80,
+      "maximo": 200
+     },
+     "lista": [
+      {
+       "titulo": "Museo y café",
+       "inicio": "2027-01-09 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [
+        "Comprar entradas"
+       ],
+       "sorpresa": true
+      }
+     ]
+    },
+    "ya": [
+     "Circuito del agua",
+     "Museo y café"
+    ]
+   },
+   {
+    "cambio": {
+     "op": "agregar",
+     "cita": {
+      "titulo": "Picnic",
+      "inicio": "2027-01-02 16:00",
+      "pasos": [
+       "16:00 Museo",
+       "18:30 Café"
+      ],
+      "costo": 90,
+      "antes": [],
+      "sorpresa": false
+     }
+    },
+    "resultado": {
+     "prefs": {
+      "con": "Lucía",
+      "gustos": [
+       "museos",
+       "Comer rico",
+       "caminar"
+      ],
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": [
+       "Circuito del agua"
+      ],
+      "minimo": 80,
+      "maximo": 200
+     },
+     "lista": [
+      {
+       "titulo": "Picnic",
+       "inicio": "2027-01-02 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [],
+       "sorpresa": false
+      },
+      {
+       "titulo": "Museo y café",
+       "inicio": "2027-01-09 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [
+        "Comprar entradas"
+       ],
+       "sorpresa": true
+      }
+     ]
+    },
+    "ya": [
+     "Circuito del agua",
+     "Museo y café",
+     "Picnic"
+    ]
+   },
+   {
+    "cambio": {
+     "op": "agregar",
+     "cita": {
+      "titulo": "Cine",
+      "inicio": "2027-01-02 16:00",
+      "pasos": [
+       "16:00 Museo",
+       "18:30 Café"
+      ],
+      "costo": 90,
+      "antes": [],
+      "sorpresa": false
+     }
+    },
+    "resultado": {
+     "prefs": {
+      "con": "Lucía",
+      "gustos": [
+       "museos",
+       "Comer rico",
+       "caminar"
+      ],
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": [
+       "Circuito del agua"
+      ],
+      "minimo": 80,
+      "maximo": 200
+     },
+     "lista": [
+      {
+       "titulo": "Cine",
+       "inicio": "2027-01-02 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [],
+       "sorpresa": false
+      },
+      {
+       "titulo": "Museo y café",
+       "inicio": "2027-01-09 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [
+        "Comprar entradas"
+       ],
+       "sorpresa": true
+      }
+     ]
+    },
+    "ya": [
+     "Circuito del agua",
+     "Museo y café",
+     "Cine"
+    ]
+   },
+   {
+    "cambio": {
+     "op": "quitar",
+     "inicio": "2027-01-09 16:00"
+    },
+    "resultado": {
+     "prefs": {
+      "con": "Lucía",
+      "gustos": [
+       "museos",
+       "Comer rico",
+       "caminar"
+      ],
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": [
+       "Circuito del agua"
+      ],
+      "minimo": 80,
+      "maximo": 200
+     },
+     "lista": [
+      {
+       "titulo": "Cine",
+       "inicio": "2027-01-02 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [],
+       "sorpresa": false
+      }
+     ]
+    },
+    "ya": [
+     "Circuito del agua",
+     "Cine"
+    ]
+   },
+   {
+    "cambio": {
+     "op": "quitar",
+     "inicio": "x"
+    },
+    "resultado": {
+     "prefs": {
+      "con": "Lucía",
+      "gustos": [
+       "museos",
+       "Comer rico",
+       "caminar"
+      ],
+      "zonas": [
+       "Barranco",
+       "San Isidro"
+      ],
+      "ya": [
+       "Circuito del agua"
+      ],
+      "minimo": 80,
+      "maximo": 200
+     },
+     "lista": [
+      {
+       "titulo": "Cine",
+       "inicio": "2027-01-02 16:00",
+       "pasos": [
+        "16:00 Museo",
+        "18:30 Café"
+       ],
+       "costo": 90,
+       "antes": [],
+       "sorpresa": false
+      }
+     ]
+    },
+    "ya": [
+     "Circuito del agua",
+     "Cine"
+    ]
+   }
+  ],
+  "privados": [
+   {
+    "titulo": "🔒 Comprar flores",
+    "privado": true,
+    "visible": "Pendiente privado"
+   },
+   {
+    "titulo": "Comprar flores",
+    "privado": false,
+    "visible": "Comprar flores"
+   },
+   {
+    "titulo": "Abrir el 🔒 candado",
+    "privado": false,
+    "visible": "Abrir el 🔒 candado"
+   },
+   {
+    "titulo": "",
+    "privado": false,
+    "visible": ""
    }
   ]
  },
