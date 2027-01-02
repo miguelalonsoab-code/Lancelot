@@ -10,7 +10,8 @@ te muestra una burbuja y Windows lanza una notificación.
   con botones **✓ Hecho** y **+10 min**.
 - Instalación paso a paso en **[movil/LEEME.md](movil/LEEME.md)** (necesita Node.js y tu cuenta de Cloudflare).
 
-## App del celular 1.18: ya no se queda en la pantalla de inicio
+## App del celular 1.19: ya no se queda en la pantalla de inicio
+- La 1.18 no abría (`ERR_FAILED`): guardaba `/index.html`, que Cloudflare redirige. La 1.19 lo corrige.
 - Con una red que conecta pero no responde, la app esperaba para siempre. Ahora abre desde la copia guardada en el celular.
 - Faltaba un archivo (`importantes.js`) en esa copia: sin internet podía abrir a medias. Una prueba revisa que no falte ninguno.
 - **Solo hace falta `npm run configurar`**; la laptop sigue en la v3.29.3.

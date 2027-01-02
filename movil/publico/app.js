@@ -37,7 +37,7 @@ import { actividadesQueNombra, combinar, esSugerida, hechasEntre, horasLibres, p
 
 const ZONA = "America/Lima";
 const NOMBRE = "Miguel";
-const VERSION_APP = "1.18";
+const VERSION_APP = "1.19";
 
 const $ = (id) => document.getElementById(id);
 const ahora = () => ahoraEn(ZONA);

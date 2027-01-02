@@ -10,9 +10,9 @@
  * La copia guardada se cambia entera cuando hay una versión nueva (VERSION). Todo archivo que use app.js va en ARCHIVOS
  * (lo revisa pruebas/sw.test.mjs).
  */
-const VERSION = "lancelot-1.18";
+const VERSION = "lancelot-1.19";
 const ARCHIVOS = [
-  "/", "/index.html", "/estilos.css", "/app.js", "/cara.js", "/manifest.webmanifest",
+  "/", "/estilos.css", "/app.js", "/cara.js", "/manifest.webmanifest",
   "/comun/fechas.js", "/comun/citas.js", "/comun/importantes.js", "/comun/interprete.js", "/comun/comandos.js", "/comun/planificador.js", "/comun/frases.js",
   "/comun/horario.js", "/comun/habitos.js", "/comun/recomendador.js", "/comun/perfil.js", "/contexto.js", "/calendario.js", "/iconos.js", "/comun/silabas.js",
   "/fuentes/manrope.woff2", "/fuentes/jetbrains-mono.woff2", "/iconos/icono-192.png", "/iconos/insignia-96.png",
@@ -37,8 +37,10 @@ self.addEventListener("fetch", (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const esPagina = e.request.mode === "navigate";
-    const guardada = await cache.match(esPagina ? "/index.html" : e.request, { ignoreSearch: true });
-    if (guardada) return guardada;
+    // La página es «/», no «/index.html»: Cloudflare redirige esa a «/», y el navegador rechaza una página que viene
+    // de una redirección (app 1.19: con la 1.18 no abría, ERR_FAILED)
+    const guardada = await cache.match(esPagina ? "/" : e.request, { ignoreSearch: true });
+    if (guardada && !(esPagina && guardada.redirected)) return guardada;
     try {
       const r = await fetch(e.request);
       if (r.ok) e.waitUntil(cache.put(e.request, r.clone()));

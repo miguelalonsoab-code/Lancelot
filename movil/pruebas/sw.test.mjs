@@ -1,4 +1,4 @@
-// App 1.18: la app abre desde la copia guardada, aunque la red no responda nunca
+// App 1.18 y 1.19: la app abre desde la copia guardada, aunque la red no responda nunca
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -28,13 +28,14 @@ test("sw: la copia guardada trae todos los archivos que la app importa", () => {
   }
   assert.ok(vistos.size > 10);
   assert.deepEqual([...vistos].filter((r) => !archivos.includes(r)), []);
+  assert.ok(!archivos.some((a) => a.endsWith(".html")), "Cloudflare redirige los .html, y una página redirigida no abre");
   for (const a of archivos) assert.ok(a === "/" || existsSync(new URL("." + a, PUBLICO)), `existe ${a}`);    // si falta uno, no se instala
 });
 
 test("sw: abre con una red que nunca responde, y no cambia un .js por la página", async () => {
   const sw = cargarSw(() => new Promise(() => {}));
   await sw.instalar();
-  assert.equal(await sw.pedir("/?nueva", "navigate"), "copia /index.html");
+  assert.equal(await sw.pedir("/?nueva", "navigate"), "copia /");
   assert.equal(await sw.pedir("/app.js"), "copia /app.js");
   assert.equal(sw.pedir("/api/tareas"), undefined, "la API va en vivo");
   const sinRed = cargarSw(async () => { throw new Error("sin red"); });

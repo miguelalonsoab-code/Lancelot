@@ -822,3 +822,14 @@ test("v3.29.3: acciones de citas validadas", async () => {
   assert.deepEqual((await enviar({ op: "prefs", prefs: { gustos: "museos, cine", maximo: "200" } })).datos.accion.datos.prefs,
     { con: "", gustos: ["museos", "cine"], zonas: [], ya: [], minimo: null, maximo: 200 });
 });
+
+test("app 1.19: ningún archivo de la copia guardada llega redirigido (una página redirigida no abre)", async () => {
+  const sw = await (await fetch(BASE + "/sw.js")).text();
+  const archivos = [...sw.slice(sw.indexOf("ARCHIVOS = ["), sw.indexOf("];")).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(archivos.includes("/") && archivos.length > 20);
+  for (const a of archivos) {
+    const r = await fetch(BASE + a, { redirect: "manual" });
+    await r.arrayBuffer();
+    assert.equal(r.status, 200, a);
+  }
+});
