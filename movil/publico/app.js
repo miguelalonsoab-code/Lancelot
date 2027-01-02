@@ -37,7 +37,7 @@ import { actividadesQueNombra, combinar, esSugerida, hechasEntre, horasLibres, p
 
 const ZONA = "America/Lima";
 const NOMBRE = "Miguel";
-const VERSION_APP = "1.17";
+const VERSION_APP = "1.18";
 
 const $ = (id) => document.getElementById(id);
 const ahora = () => ahoraEn(ZONA);
@@ -137,6 +137,7 @@ async function cargarPreferencias() {
 
 // ------------------------------------------------------------ servidor
 class SinConexion extends Error {}
+const ESPERA_LECTURA = 15000;
 
 async function api(ruta, { metodo = "GET", cuerpo } = {}) {
   let r;
@@ -145,6 +146,8 @@ async function api(ruta, { metodo = "GET", cuerpo } = {}) {
       method: metodo,
       headers: { Authorization: `Bearer ${estado.clave}`, "Content-Type": "application/json" },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+      // Leer no puede quedarse esperando para siempre; lo que guarda no se corta, para no anotar dos veces
+      signal: metodo === "GET" ? AbortSignal.timeout(ESPERA_LECTURA) : undefined,
     });
   } catch {
     throw new SinConexion("Sin conexión. Revisa tu internet e inténtalo de nuevo.");
@@ -1601,8 +1604,17 @@ async function desconectar() {
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); estado.instalar = e; });
 
 // ------------------------------------------------------------ arranque
+/** Llegó una versión nueva de la app: recarga, pero nunca mientras escribes o tienes una hoja abierta. */
+let porActualizar = false;
+function actualizarApp() {
+  if (porActualizar && !entrada.value && !hojaAbierta && !estado.espera) { porActualizar = false; location.reload(); }
+}
+
 async function iniciar() {
   if ("serviceWorker" in navigator) {
+    if (navigator.serviceWorker.controller) {          // la primera instalación no necesita recargar
+      navigator.serviceWorker.addEventListener("controllerchange", () => { porActualizar = true; actualizarApp(); });
+    }
     navigator.serviceWorker.register("/sw.js").catch(() => { /* sin modo sin conexión: la app igual funciona */ });
     navigator.serviceWorker.addEventListener("message", (e) => {
       if (e.data?.tipo === "actualizar") recargar();
@@ -1623,6 +1635,6 @@ async function iniciar() {
   revisarSuscripcion().catch(() => { /* se intenta la próxima vez */ });
 }
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden) recargar(); });
+document.addEventListener("visibilitychange", () => { actualizarApp(); if (!document.hidden) recargar(); });
 setInterval(() => { if (!document.hidden) recargar(); }, 60000);
 iniciar();

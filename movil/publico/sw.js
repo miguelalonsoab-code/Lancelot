@@ -7,12 +7,13 @@
  *    es "Mañana". Android muestra como mucho 2 botones.
  *  - Guarda una copia de la app para que abra al instante (y sin internet muestre algo).
  *
- * La copia guardada se renueva sola cada vez que abres la app con internet.
+ * La copia guardada se cambia entera cuando hay una versión nueva (VERSION). Todo archivo que use app.js va en ARCHIVOS
+ * (lo revisa pruebas/sw.test.mjs).
  */
-const VERSION = "lancelot-1.17";
+const VERSION = "lancelot-1.18";
 const ARCHIVOS = [
   "/", "/index.html", "/estilos.css", "/app.js", "/cara.js", "/manifest.webmanifest",
-  "/comun/fechas.js", "/comun/citas.js", "/comun/interprete.js", "/comun/comandos.js", "/comun/planificador.js", "/comun/frases.js",
+  "/comun/fechas.js", "/comun/citas.js", "/comun/importantes.js", "/comun/interprete.js", "/comun/comandos.js", "/comun/planificador.js", "/comun/frases.js",
   "/comun/horario.js", "/comun/habitos.js", "/comun/recomendador.js", "/comun/perfil.js", "/contexto.js", "/calendario.js", "/iconos.js", "/comun/silabas.js",
   "/fuentes/manrope.woff2", "/fuentes/jetbrains-mono.woff2", "/iconos/icono-192.png", "/iconos/insignia-96.png",
 ];
@@ -27,19 +28,23 @@ self.addEventListener("activate", (e) => {
     .then(() => self.clients.claim()));
 });
 
-// La app: primero internet (así siempre tienes la versión nueva y todos los archivos coinciden);
-// si no hay conexión, la copia guardada. La API nunca pasa por aquí: siempre en vivo.
+// La app: primero la copia guardada, que se instaló completa y de una sola versión; así abre al instante aunque la red
+// acepte la conexión y nunca responda (app 1.18: esperando a la red se quedaba en la pantalla de inicio). La versión
+// nueva llega con este archivo: al cambiar VERSION se instala otra copia y app.js recarga. La API siempre va en vivo.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
+    const esPagina = e.request.mode === "navigate";
+    const guardada = await cache.match(esPagina ? "/index.html" : e.request, { ignoreSearch: true });
+    if (guardada) return guardada;
     try {
       const r = await fetch(e.request);
       if (r.ok) e.waitUntil(cache.put(e.request, r.clone()));
       return r;
     } catch {
-      return (await cache.match(e.request, { ignoreSearch: true })) || (await cache.match("/index.html")) || Response.error();
+      return Response.error();           // nunca la página en lugar de un .js: la app se quedaba a medias
     }
   })());
 });
